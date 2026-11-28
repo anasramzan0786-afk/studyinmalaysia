@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { 
   Plus, 
@@ -181,6 +181,22 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
     }
     return true;
   });
+
+  // Client pagination (data is already loaded): 50 rows per page
+  const ROWS_PER_PAGE = 50;
+  const [page, setPage] = useState(1);
+
+  // Back to page 1 whenever the search/filters change
+  useEffect(() => {
+    setPage(1);
+  }, [search, selectedUni, qualityFilter]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ROWS_PER_PAGE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedPrograms = filtered.slice(
+    (currentPage - 1) * ROWS_PER_PAGE,
+    currentPage * ROWS_PER_PAGE
+  );
 
   const handleOpenAddModal = () => {
     setEditingProgram(null);
@@ -447,7 +463,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                   </td>
                 </tr>
               ) : (
-                filtered.map((prog) => (
+                pagedPrograms.map((prog) => (
                   <tr key={prog.id} className="hover:bg-slate-50 transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-slate-900 max-w-xs truncate">
                       <Link
@@ -495,6 +511,41 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
             </tbody>
           </table>
         </div>
+
+        {/* Pagination */}
+        {filtered.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-slate-200 bg-slate-50/60">
+            <span className="text-xs text-slate-500 font-medium">
+              Showing{' '}
+              <strong className="text-slate-800">
+                {(currentPage - 1) * ROWS_PER_PAGE + 1}–
+                {Math.min(currentPage * ROWS_PER_PAGE, filtered.length)}
+              </strong>{' '}
+              of <strong className="text-slate-800">{filtered.length}</strong> programs
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage <= 1}
+                className="px-3 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Previous
+              </button>
+              <span className="text-xs font-semibold text-slate-600">
+                Page {currentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={currentPage >= totalPages}
+                className="px-3 py-1.5 text-xs font-bold border border-slate-200 rounded-lg bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Add / Edit Modal */}
