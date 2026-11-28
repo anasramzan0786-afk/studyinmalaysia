@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   History
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useCounseling } from '@/components/CounselingContext';
 import { Footer } from './Footer';
 import { InstallAppButton } from '@/components/InstallAppButton';
@@ -84,7 +85,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  const navLinks = [
+  const navLinks: { href: string; label: string; icon: LucideIcon; exact?: boolean; badge?: string }[] = [
     { href: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
     {
       href: '/programs',
