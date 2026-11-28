@@ -8,7 +8,13 @@ import {
   StyleSheet,
   type DocumentProps,
 } from '@react-pdf/renderer';
-import { formatMYR, formatPKR, getFirstYearTuition, getTotalFirstYearBudget } from '@/lib/utils';
+import {
+  formatMYR,
+  formatPKR,
+  getFirstYearTuition,
+  getTotalFirstYearBudget,
+  DEFAULT_MYR_TO_PKR_RATE,
+} from '@/lib/utils';
 import { APP_CONFIG } from '@/config';
 
 // Data shape the PDF needs for one program. Structurally compatible with the
@@ -53,215 +59,197 @@ export interface ProgramPdfDocumentProps {
 }
 
 const NAVY = '#0B2553';
-const BLUE = '#3A60A1';
 const GOLD = '#E8A300';
 const GOLD_DARK = '#9A6700';
-const EMERALD = '#047857';
-const SLATE_900 = '#0f172a';
+const INK = '#0f172a';
 const SLATE_600 = '#475569';
 const SLATE_500 = '#64748b';
-const SLATE_200 = '#e2e8f0';
-const SLATE_50 = '#f8fafc';
+const LINE = '#e2e8f0';
+const BAND_DARK = '#101828';
+const BAND_GREEN_BG = '#d9f2c2';
+const BAND_GREEN_INK = '#1d4d1f';
 
 const styles = StyleSheet.create({
   page: {
     fontFamily: 'Helvetica',
     fontSize: 9.5,
-    color: SLATE_900,
-    paddingTop: 36,
-    paddingBottom: 56,
+    color: INK,
+    paddingTop: 34,
+    paddingBottom: 54,
     paddingHorizontal: 42,
     backgroundColor: '#ffffff',
   },
 
-  // Header band
-  headerBand: {
-    backgroundColor: NAVY,
-    borderRadius: 10,
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  logoBox: {
-    width: 84,
-    height: 84,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginRight: 14,
-  },
-  logoImage: { width: 84, height: 84 },
-  logoMonogram: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: NAVY },
-  headerTitle: { fontSize: 17.5, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
-  headerSubtitle: {
-    fontSize: 10,
-    fontFamily: 'Helvetica-Bold',
-    color: GOLD,
-    marginTop: 3,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-  },
-  headerTagline: { fontSize: 8.5, color: '#cbd5e1', marginTop: 3 },
-  headerCorner: { alignItems: 'flex-end', marginLeft: 12 },
-  headerCornerLabel: { fontSize: 7, fontFamily: 'Helvetica-Bold', color: GOLD, textTransform: 'uppercase', letterSpacing: 0.5 },
-  headerCornerValue: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: '#ffffff', marginTop: 1, marginBottom: 7, textAlign: 'right' },
-  introLine: { fontSize: 10.5, color: SLATE_900, marginTop: 14, lineHeight: 1.5 },
-  introName: { fontFamily: 'Helvetica-Bold', color: NAVY },
-
-  // Meta card
-  metaCard: {
-    marginTop: 12,
-    backgroundColor: SLATE_50,
-    borderWidth: 1,
-    borderColor: SLATE_200,
-    borderRadius: 8,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  metaItem: { marginRight: 26, marginVertical: 2 },
-  metaLabel: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: SLATE_500, textTransform: 'uppercase', letterSpacing: 0.5 },
-  metaValue: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: NAVY, marginTop: 1 },
-
-  // Program section
-  programSection: { marginTop: 22 },
-  programHead: { flexDirection: 'row', alignItems: 'flex-start' },
-  numberChip: {
-    width: 20,
-    height: 20,
+  // Header — clean white header, logo embedded with its own background
+  header: { flexDirection: 'row', alignItems: 'center' },
+  logoTile: { width: 62, height: 62, borderRadius: 10, overflow: 'hidden', marginRight: 12 },
+  logoImage: { width: 62, height: 62 },
+  logoMonogramBox: {
+    width: 62,
+    height: 62,
     borderRadius: 10,
     backgroundColor: NAVY,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: 8,
-    marginTop: 1,
+    marginRight: 12,
   },
-  numberChipText: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
-  programTitle: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: NAVY, lineHeight: 1.25 },
-  universityLine: { fontSize: 9.5, color: SLATE_600, marginTop: 2 },
-  universityName: { fontFamily: 'Helvetica-Bold', color: SLATE_900 },
-  metaLine: { fontSize: 8.5, color: SLATE_500, marginTop: 4 },
-  metaChips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 7 },
-  chip: {
-    backgroundColor: '#f1f5f9',
+  logoMonogram: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
+  headerName: { fontSize: 15.5, fontFamily: 'Helvetica-Bold', color: NAVY },
+  headerSub: {
+    fontSize: 8,
+    fontFamily: 'Helvetica-Bold',
+    color: GOLD_DARK,
+    letterSpacing: 1.4,
+    textTransform: 'uppercase',
+    marginTop: 3,
+  },
+  headerCorner: { alignItems: 'flex-end', marginLeft: 12 },
+  cornerLabel: {
+    fontSize: 6.5,
+    fontFamily: 'Helvetica-Bold',
+    color: SLATE_500,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  cornerValue: {
+    fontSize: 9,
+    fontFamily: 'Helvetica-Bold',
+    color: INK,
+    marginTop: 1,
+    marginBottom: 6,
+    textAlign: 'right',
+  },
+
+  // Divider with a gold segment
+  divider: { flexDirection: 'row', marginTop: 14 },
+  dividerGold: { width: 72, height: 3, backgroundColor: GOLD },
+  dividerRest: { flex: 1, height: 3, backgroundColor: INK },
+
+  // Greeting
+  introLine: { fontSize: 10.5, color: INK, marginTop: 14, lineHeight: 1.5 },
+  introName: { fontFamily: 'Helvetica-Bold', color: NAVY },
+
+  // Program section
+  programSection: { marginTop: 26 },
+  levelPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#fef3c7',
     borderRadius: 999,
     paddingVertical: 3,
     paddingHorizontal: 9,
-    marginRight: 6,
+    marginBottom: 7,
   },
-  chipText: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: SLATE_600 },
-  feesPkr: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: NAVY, textAlign: 'right', marginTop: 1 },
-
-  // Fees box
-  feesBox: {
-    marginTop: 10,
-    borderWidth: 1,
-    borderColor: SLATE_200,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-  },
-  feesHeading: {
-    fontSize: 8,
+  levelPillText: {
+    fontSize: 7.5,
     fontFamily: 'Helvetica-Bold',
-    color: BLUE,
+    color: GOLD_DARK,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
-    letterSpacing: 0.7,
-    marginBottom: 6,
   },
-  feeRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2.5 },
-  feeRowBorder: { borderBottomWidth: 1, borderBottomColor: '#f1f5f9' },
-  feeLabel: { fontSize: 9, color: SLATE_600 },
-  feeValue: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: SLATE_900 },
+  programTitle: { fontSize: 16.5, fontFamily: 'Helvetica-Bold', color: INK, lineHeight: 1.25 },
+  universityLine: { fontSize: 9.5, color: SLATE_600, marginTop: 4 },
+  universityName: { fontFamily: 'Helvetica-Bold', color: INK },
+
+  metaStrip: { flexDirection: 'row', marginTop: 14 },
+  metaCol: { marginRight: 34 },
+  metaLabel: {
+    fontSize: 6.5,
+    fontFamily: 'Helvetica-Bold',
+    color: SLATE_500,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  metaValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK, marginTop: 2 },
+
+  // Fee rows
+  sectionLabel: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: SLATE_500,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    marginTop: 18,
+    marginBottom: 2,
+  },
+  feeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingVertical: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: LINE,
+  },
+  feeLabel: { fontSize: 9.5, color: INK },
+  feeSub: { fontSize: 7.5, color: SLATE_500, marginTop: 1 },
+  feeValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
   subtotalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingVertical: 3.5,
-    marginTop: 2,
-    borderTopWidth: 1,
-    borderTopColor: SLATE_200,
+    paddingVertical: 5,
   },
-  subtotalLabel: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: SLATE_900 },
-  subtotalValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: '#BA2E34' },
+  subtotalLabel: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
+  subtotalValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
 
-  totalFeesRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: '#eff6ff',
-    borderRadius: 6,
-    paddingVertical: 7,
-    paddingHorizontal: 10,
-    marginTop: 10,
+  // Total bands
+  bandDark: {
+    marginTop: 14,
+    backgroundColor: BAND_DARK,
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
   },
-  totalFeesLabel: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: NAVY },
-  totalFeesCaption: { fontSize: 7.5, color: SLATE_500, marginTop: 1 },
-  totalFeesValue: { fontSize: 12, fontFamily: 'Helvetica-Bold', color: NAVY },
+  bandGreen: {
+    marginTop: 8,
+    backgroundColor: BAND_GREEN_BG,
+    borderRadius: 10,
+    paddingVertical: 11,
+    paddingHorizontal: 14,
+  },
+  bandTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  bandLabelDark: {
+    fontSize: 8,
+    fontFamily: 'Helvetica-Bold',
+    color: '#ffffff',
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+  },
+  bandLabelGreen: {
+    fontSize: 8,
+    fontFamily: 'Helvetica-Bold',
+    color: BAND_GREEN_INK,
+    letterSpacing: 1.1,
+    textTransform: 'uppercase',
+  },
+  bandCaptionDark: { fontSize: 7.5, color: '#cbd5e1', marginTop: 2 },
+  bandCaptionGreen: { fontSize: 7.5, color: BAND_GREEN_INK, marginTop: 2 },
+  bandAmountGold: { fontSize: 16, fontFamily: 'Helvetica-Bold', color: GOLD },
+  bandAmountGreen: { fontSize: 16, fontFamily: 'Helvetica-Bold', color: BAND_GREEN_INK },
+  bandPkrDark: { fontSize: 7.5, color: '#e2e8f0', marginTop: 7 },
+  bandPkrGreen: { fontSize: 7.5, color: BAND_GREEN_INK, marginTop: 7 },
 
-  totalBudgetRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: EMERALD,
-    borderRadius: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    marginTop: 6,
-  },
-  totalBudgetLabel: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
-  totalBudgetCaption: { fontSize: 7.5, color: '#d1fae5', marginTop: 1 },
-  totalBudgetValue: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: '#ffffff', textAlign: 'right' },
-  totalBudgetPkr: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: '#fde68a', textAlign: 'right', marginTop: 2 },
-
-  // Semester schedule
-  scheduleHeading: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: NAVY, marginTop: 12, marginBottom: 4 },
-  scheduleHeaderRow: {
-    flexDirection: 'row',
-    backgroundColor: SLATE_50,
-    borderBottomWidth: 1,
-    borderBottomColor: SLATE_200,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  scheduleRow: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-    paddingVertical: 3.5,
-    paddingHorizontal: 8,
-  },
-  scheduleColSemester: { width: '40%', fontSize: 8.5, color: SLATE_600 },
-  scheduleColMoney: { width: '20%', fontSize: 8.5, color: SLATE_900, textAlign: 'right' },
-  scheduleColHead: { fontSize: 7.5, fontFamily: 'Helvetica-Bold', color: SLATE_500, textTransform: 'uppercase' },
-
-  // Notes
-  scholarshipBox: {
+  // Scholarship note
+  scholarshipNote: {
     marginTop: 10,
     backgroundColor: '#fffbeb',
     borderWidth: 1,
     borderColor: '#fde68a',
-    borderRadius: 6,
+    borderRadius: 8,
     paddingVertical: 6,
     paddingHorizontal: 10,
   },
   scholarshipText: { fontSize: 8.5, color: GOLD_DARK, fontFamily: 'Helvetica-Bold' },
-  reqHeading: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: NAVY, marginTop: 12, marginBottom: 3 },
-  reqText: { fontSize: 8.5, color: SLATE_600, lineHeight: 1.45, marginBottom: 2 },
-  reqLabel: { fontFamily: 'Helvetica-Bold', color: SLATE_900 },
 
-  // Closing box
-  closingBox: {
-    marginTop: 26,
-    backgroundColor: SLATE_50,
-    borderWidth: 1,
-    borderColor: SLATE_200,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+  // Closing
+  finePrint: { fontSize: 8, color: SLATE_500, lineHeight: 1.55, marginTop: 26 },
+  nextSteps: { fontSize: 8.5, color: SLATE_600, lineHeight: 1.55, marginTop: 8 },
+  preparedByLine: {
+    fontSize: 7.5,
+    fontFamily: 'Helvetica-Bold',
+    color: SLATE_500,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    marginTop: 14,
   },
-  closingTitle: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: NAVY, marginBottom: 3 },
-  closingText: { fontSize: 8.5, color: SLATE_600, lineHeight: 1.5 },
 
   // Footer (fixed on every page)
   footer: {
@@ -270,7 +258,7 @@ const styles = StyleSheet.create({
     left: 42,
     right: 42,
     borderTopWidth: 1,
-    borderTopColor: SLATE_200,
+    borderTopColor: LINE,
     paddingTop: 7,
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -293,6 +281,12 @@ function truncate(text: string, max: number): string {
   return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}...` : clean;
 }
 
+function pkrLine(amountMYR: number): string {
+  return `IN PKR approx. ${formatPKR(amountMYR)} — at 1 MYR = Rs. ${DEFAULT_MYR_TO_PKR_RATE.toFixed(
+    2,
+  )}, for guidance only`;
+}
+
 function ProgramSection({ program, index }: { program: PdfProgram; index: number }) {
   // Fee figures come from the shared portal utils — never recomputed here.
   // "First Year Fees" (first-year tuition) and "First Year Budget"
@@ -303,8 +297,7 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
   const miscFee = program.miscFeesMYR || 6000;
   const upfrontTotal = program.totalInitialMYR || 9500;
 
-  const yearFees: { label: string; value?: number | null }[] = [
-    { label: 'Tuition — Year 1', value: program.firstYearFeeMYR },
+  const laterYears: { label: string; value?: number | null }[] = [
     { label: 'Tuition — Year 2', value: program.secondYearFeeMYR },
     { label: 'Tuition — Year 3', value: program.thirdYearFeeMYR },
     { label: 'Tuition — Year 4', value: program.fourthYearFeeMYR },
@@ -312,94 +305,113 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
 
   const location = program.university.location || program.university.city || '';
 
-  const metaParts = [
-    program.degreeLevel,
-    program.duration ? `Duration: ${program.duration}` : null,
-    program.faculty ? program.faculty : null,
-  ].filter(Boolean) as string[];
+  const metaCols: { label: string; value: string }[] = [
+    program.degreeLevel ? { label: 'Level', value: program.degreeLevel } : null,
+    program.faculty ? { label: 'Field', value: program.faculty } : null,
+    program.duration ? { label: 'Duration', value: program.duration } : null,
+    { label: 'Currency', value: 'MYR' },
+  ].filter(Boolean) as { label: string; value: string }[];
+
+  const showScholarship =
+    program.scholarship &&
+    program.scholarship.trim() &&
+    !['no', 'none', 'n/a', 'na', '-'].includes(program.scholarship.trim().toLowerCase());
 
   return (
     <View style={styles.programSection}>
       <View wrap={false}>
-        <View style={styles.programHead}>
-          <View style={styles.numberChip}>
-            <Text style={styles.numberChipText}>{index + 1}</Text>
+        {program.degreeLevel ? (
+          <View style={styles.levelPill}>
+            <Text style={styles.levelPillText}>{program.degreeLevel}</Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.programTitle}>{program.title}</Text>
-            <Text style={styles.universityLine}>
-              <Text style={styles.universityName}>{program.university.name}</Text>
-              {location ? <Text>{`  •  ${location}`}</Text> : null}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.metaChips}>
-          {metaParts.map((part) => (
-            <View key={part} style={styles.chip}>
-              <Text style={styles.chipText}>{part}</Text>
+        ) : null}
+        <Text style={styles.programTitle}>
+          {index + 1}. {program.title}
+        </Text>
+        <Text style={styles.universityLine}>
+          <Text style={styles.universityName}>{program.university.name}</Text>
+          {location ? <Text>{`  •  ${location}`}</Text> : null}
+        </Text>
+
+        <View style={styles.metaStrip}>
+          {metaCols.map((col) => (
+            <View key={col.label} style={styles.metaCol}>
+              <Text style={styles.metaLabel}>{col.label}</Text>
+              <Text style={styles.metaValue}>{col.value}</Text>
             </View>
           ))}
         </View>
 
-        {/* Fees */}
-        <View style={styles.feesBox}>
-          <Text style={styles.feesHeading}>Fees &amp; First-Year Budget — Simple Breakdown</Text>
+        <Text style={styles.sectionLabel}>Programme Fees</Text>
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>Full course tuition (all years)</Text>
+          <Text style={styles.feeValue}>{formatMYR(program.tuitionMYR)}</Text>
+        </View>
+        <View style={styles.feeRow}>
+          <Text style={styles.feeLabel}>Tuition — Year 1</Text>
+          <Text style={styles.feeValue}>{formatMYR(firstYearFees)}</Text>
+        </View>
+        {laterYears.map((row) => (
+          <View key={row.label} style={styles.feeRow}>
+            <Text style={styles.feeLabel}>{row.label}</Text>
+            <Text style={styles.feeValue}>{formatMYR(row.value)}</Text>
+          </View>
+        ))}
 
-          <View style={[styles.feeRow, styles.feeRowBorder]}>
-            <Text style={styles.feeLabel}>Total Tuition (full course)</Text>
-            <Text style={styles.feeValue}>{formatMYR(program.tuitionMYR)}</Text>
+        <Text style={styles.sectionLabel}>One-Time Charges — First Year</Text>
+        <View style={styles.feeRow}>
+          <View>
+            <Text style={styles.feeLabel}>EMGS processing &amp; eVAL fee</Text>
+            <Text style={styles.feeSub}>One-time, paid with the application</Text>
           </View>
-          {yearFees.map((row) => (
-            <View key={row.label} style={[styles.feeRow, styles.feeRowBorder]}>
-              <Text style={styles.feeLabel}>{row.label}</Text>
-              <Text style={styles.feeValue}>{formatMYR(row.value)}</Text>
-            </View>
-          ))}
+          <Text style={styles.feeValue}>{formatMYR(emgsFee)}</Text>
+        </View>
+        <View style={styles.feeRow}>
+          <View>
+            <Text style={styles.feeLabel}>University admin, registration &amp; security bond</Text>
+            <Text style={styles.feeSub}>One-time, set by the university</Text>
+          </View>
+          <Text style={styles.feeValue}>{formatMYR(miscFee)}</Text>
+        </View>
+        <View style={styles.subtotalRow}>
+          <Text style={styles.subtotalLabel}>One-time package</Text>
+          <Text style={styles.subtotalValue}>{formatMYR(upfrontTotal)}</Text>
+        </View>
 
-          <View style={[styles.feeRow, styles.feeRowBorder, { marginTop: 4 }]}>
-            <Text style={styles.feeLabel}>EMGS Processing &amp; eVAL Fee (one-time)</Text>
-            <Text style={styles.feeValue}>{formatMYR(emgsFee)}</Text>
+        {/* First Year Fees — dark band */}
+        <View style={styles.bandDark}>
+          <View style={styles.bandTop}>
+            <View>
+              <Text style={styles.bandLabelDark}>First Year Fees</Text>
+              <Text style={styles.bandCaptionDark}>Tuition for your first year</Text>
+            </View>
+            <Text style={styles.bandAmountGold}>{formatMYR(firstYearFees)}</Text>
           </View>
-          <View style={[styles.feeRow, styles.feeRowBorder]}>
-            <Text style={styles.feeLabel}>University Admin, Registration &amp; Security Bond (one-time)</Text>
-            <Text style={styles.feeValue}>{formatMYR(miscFee)}</Text>
-          </View>
-          <View style={styles.subtotalRow}>
-            <Text style={styles.subtotalLabel}>Total Upfront Package</Text>
-            <Text style={styles.subtotalValue}>{formatMYR(upfrontTotal)}</Text>
-          </View>
+          <Text style={styles.bandPkrDark}>{pkrLine(firstYearFees)}</Text>
+        </View>
 
-          <View style={styles.totalFeesRow}>
+        {/* First Year Budget — green band */}
+        <View style={styles.bandGreen}>
+          <View style={styles.bandTop}>
             <View>
-              <Text style={styles.totalFeesLabel}>First Year Fees</Text>
-              <Text style={styles.totalFeesCaption}>First-year tuition fees</Text>
+              <Text style={styles.bandLabelGreen}>First Year Budget</Text>
+              <Text style={styles.bandCaptionGreen}>
+                First Year Fees + one-time package (EMGS, admin &amp; bond)
+              </Text>
             </View>
-            <View>
-              <Text style={styles.totalFeesValue}>{formatMYR(firstYearFees)}</Text>
-              <Text style={styles.feesPkr}>IN PKR approx. {formatPKR(firstYearFees)}</Text>
-            </View>
+            <Text style={styles.bandAmountGreen}>{formatMYR(totalBudget)}</Text>
           </View>
-
-          <View style={styles.totalBudgetRow}>
-            <View>
-              <Text style={styles.totalBudgetLabel}>First Year Budget</Text>
-              <Text style={styles.totalBudgetCaption}>First Year Fees + one-time package (EMGS, admin &amp; bond)</Text>
-            </View>
-            <View>
-              <Text style={styles.totalBudgetValue}>{formatMYR(totalBudget)}</Text>
-              <Text style={styles.totalBudgetPkr}>IN PKR approx. {formatPKR(totalBudget)}</Text>
-            </View>
-          </View>
+          <Text style={styles.bandPkrGreen}>{pkrLine(totalBudget)}</Text>
         </View>
       </View>
 
-      {program.scholarship &&
-        program.scholarship.trim() &&
-        !['no', 'none', 'n/a', 'na', '-'].includes(program.scholarship.trim().toLowerCase()) && (
-          <View style={styles.scholarshipBox}>
-            <Text style={styles.scholarshipText}>Scholarship / Rebate: {truncate(program.scholarship, 220)}</Text>
-          </View>
-        )}
+      {showScholarship ? (
+        <View style={styles.scholarshipNote}>
+          <Text style={styles.scholarshipText}>
+            Scholarship / Rebate: {truncate(program.scholarship as string, 220)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -420,31 +432,39 @@ export function ProgramPdfDocument({
       creator={APP_CONFIG.companyName}
     >
       <Page size="A4" style={styles.page}>
-        {/* Header band */}
-        <View style={styles.headerBand}>
-          <View style={styles.logoBox}>
-            {logoSrc ? (
-              // eslint-disable-next-line jsx-a11y/alt-text -- PDF image, not a DOM img
+        {/* Header */}
+        <View style={styles.header}>
+          {logoSrc ? (
+            <View style={styles.logoTile}>
+              {/* eslint-disable-next-line jsx-a11y/alt-text -- PDF image, not a DOM img */}
               <Image src={logoSrc} style={styles.logoImage} />
-            ) : (
+            </View>
+          ) : (
+            <View style={styles.logoMonogramBox}>
               <Text style={styles.logoMonogram}>M</Text>
-            )}
-          </View>
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Text style={styles.headerTitle}>{APP_CONFIG.companyName}</Text>
-            <Text style={styles.headerSubtitle}>Study in Malaysia — Program Options</Text>
+            <Text style={styles.headerName}>{APP_CONFIG.companyName}</Text>
+            <Text style={styles.headerSub}>Study in Malaysia — Program Options</Text>
           </View>
           <View style={styles.headerCorner}>
-            <Text style={styles.headerCornerLabel}>Prepared by</Text>
-            <Text style={styles.headerCornerValue}>{counselorName}</Text>
-            <Text style={styles.headerCornerLabel}>Date</Text>
-            <Text style={[styles.headerCornerValue, { marginBottom: 0 }]}>{generatedOn}</Text>
+            <Text style={styles.cornerLabel}>Prepared by</Text>
+            <Text style={styles.cornerValue}>{counselorName}</Text>
+            <Text style={styles.cornerLabel}>Date</Text>
+            <Text style={[styles.cornerValue, { marginBottom: 0 }]}>{generatedOn}</Text>
           </View>
+        </View>
+        <View style={styles.divider}>
+          <View style={styles.dividerGold} />
+          <View style={styles.dividerRest} />
         </View>
 
         {/* Greeting */}
         <Text style={styles.introLine}>
-          <Text style={styles.introName}>Dear {studentName?.trim() ? studentName.trim() : 'Student'},</Text>
+          <Text style={styles.introName}>
+            Dear {studentName?.trim() ? studentName.trim() : 'Student'},
+          </Text>
           {'  '}these are options based on your profile.
         </Text>
 
@@ -453,15 +473,17 @@ export function ProgramPdfDocument({
         ))}
 
         {/* Closing */}
-        <View style={styles.closingBox}>
-          <Text style={styles.closingTitle}>Next steps</Text>
-          <Text style={styles.closingText}>
-            To apply, or to ask anything about these options, message your Meezab counselor on
-            WhatsApp at {whatsappDisplay} or email {APP_CONFIG.contactEmail}. Your counselor will
-            confirm seat availability, the exact intake deadline and the documents needed for your
-            application.
-          </Text>
-        </View>
+        <Text style={styles.finePrint}>
+          These figures are based on the latest information provided by the universities and may
+          change between intakes. The confirmed fees will appear on the student&apos;s official
+          offer letter. Living costs are not included.
+        </Text>
+        <Text style={styles.nextSteps}>
+          To apply, or to ask anything about these options, message your Meezab counselor on
+          WhatsApp at {whatsappDisplay} or email {APP_CONFIG.contactEmail}. Your counselor will
+          confirm seat availability and the documents needed for your application.
+        </Text>
+        <Text style={styles.preparedByLine}>Prepared by {APP_CONFIG.companyName}</Text>
 
         {/* Footer on every page */}
         <View style={styles.footer} fixed>
@@ -469,10 +491,6 @@ export function ProgramPdfDocument({
             <Text style={styles.footerText}>
               <Text style={styles.footerBrand}>{APP_CONFIG.companyName}</Text>
               {`  •  WhatsApp ${whatsappDisplay}  •  ${APP_CONFIG.officeLocation}`}
-            </Text>
-            <Text style={styles.footerText}>
-              Fees are indicative, based on the latest university figures held by Meezab, and are
-              confirmed at the time of application.
             </Text>
           </View>
           <Text
