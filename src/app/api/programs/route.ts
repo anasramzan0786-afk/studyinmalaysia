@@ -25,7 +25,31 @@ export async function GET(request: Request) {
             }
           : {}),
       },
-      include: {
+      // List payload: only the fields list/card consumers use (same select as
+      // the /programs page). Full long-text fields stay on the detail page.
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        degreeLevel: true,
+        faculty: true,
+        duration: true,
+        durationYears: true,
+        intakeMonths: true,
+        tuitionMYR: true,
+        firstYearFeeMYR: true,
+        secondYearFeeMYR: true,
+        thirdYearFeeMYR: true,
+        fourthYearFeeMYR: true,
+        emgsFeeMYR: true,
+        miscFeesMYR: true,
+        totalInitialMYR: true,
+        scholarship: true,
+        badgeText: true,
+        academicReq: true,
+        englishReq: true,
+        pakistanNotes: true,
+        universityId: true,
         university: {
           select: {
             id: true,
@@ -35,7 +59,7 @@ export async function GET(request: Request) {
             location: true,
           },
         },
-        semesterSchedules: true,
+        semesterSchedules: { select: { semester: true, tuitionMYR: true, miscMYR: true } },
       },
       orderBy: { tuitionMYR: 'asc' },
     });
@@ -163,6 +187,24 @@ export async function PUT(request: Request) {
       },
       include: { university: true },
     });
+
+    // Regenerate semester schedules from the yearly fee fields, mirroring the
+    // POST create logic — the public detail page renders its fee schedule from
+    // these rows, so without this an edit leaves the old schedule on display.
+    // Only runs when yearly fees were actually part of this update.
+    if (y1 !== undefined) {
+      await db.semesterSchedule.deleteMany({ where: { programId: id } });
+      if (y1) {
+        await db.semesterSchedule.createMany({
+          data: [
+            { programId: id, semester: 'Year 1', tuitionMYR: y1, miscMYR: Number(data.miscFeesMYR) || 6000 },
+            ...(y2 ? [{ programId: id, semester: 'Year 2', tuitionMYR: y2, miscMYR: 1600 }] : []),
+            ...(y3 ? [{ programId: id, semester: 'Year 3', tuitionMYR: y3, miscMYR: 1600 }] : []),
+            ...(y4 ? [{ programId: id, semester: 'Year 4', tuitionMYR: y4, miscMYR: 1600 }] : []),
+          ],
+        });
+      }
+    }
 
     await db.auditLog.create({
       data: {
