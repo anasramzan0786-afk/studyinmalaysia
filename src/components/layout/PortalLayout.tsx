@@ -18,7 +18,12 @@ import {
   MessageCircle,
   Phone,
   Search,
-  CheckCircle2
+  CheckCircle2,
+  Briefcase,
+  Users,
+  UploadCloud,
+  ShieldCheck,
+  History
 } from 'lucide-react';
 import { useCounseling } from '@/components/CounselingContext';
 import { Footer } from './Footer';
@@ -57,12 +62,10 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
     setIsMobileOpen(false);
   }, [pathname]);
 
-  // If login or admin sub-layout, let them handle their own views
+  // The login page renders without the portal shell. Every other route —
+  // including /admin — uses this one sidebar, so admins have a single
+  // navigation everywhere (Phase 3B).
   if (pathname === '/login') {
-    return <>{children}</>;
-  }
-
-  if (pathname.startsWith('/admin')) {
     return <>{children}</>;
   }
 
@@ -71,6 +74,19 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
     { href: '/programs', label: 'Explore Degrees', icon: GraduationCap, badge: '1,200+' },
     { href: '/universities', label: 'Top Universities', icon: Building2 },
     { href: '/calculator', label: 'EMGS Calculator', icon: Calculator },
+  ];
+
+  // Full admin navigation, shown in this sidebar for ADMIN users only —
+  // the same gate the single "Admin Console" item used before.
+  const adminLinks = [
+    { href: '/admin', label: 'Overview', icon: SlidersHorizontal, exact: true },
+    { href: '/admin/team-management', label: 'Team & Case Tracker', icon: Briefcase },
+    { href: '/admin/inquiries', label: 'Student Inquiries', icon: Users },
+    { href: '/admin/programs', label: 'Manage Programs', icon: GraduationCap },
+    { href: '/admin/universities', label: 'Manage Universities', icon: Building2 },
+    { href: '/admin/upload', label: 'Bulk Import & Export', icon: UploadCloud },
+    { href: '/admin/users', label: 'Team Accounts', icon: ShieldCheck },
+    { href: '/admin/audit', label: 'Audit Activity', icon: History },
   ];
 
   const isActive = (href: string, exact = false) => {
@@ -172,20 +188,34 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Admin Management (If logged in as admin) */}
+          {/* Administration — every admin area in one place (ADMIN only,
+              the same gate the old single "Admin Console" item used) */}
           {user?.role === 'ADMIN' && (
             <div>
               <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-300 block mb-2 font-heading">
                 Administration
               </span>
               <div className="space-y-1">
-                <Link
-                  href="/admin"
-                  className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
-                >
-                  <SlidersHorizontal className="w-4 h-4" />
-                  <span>Admin Console</span>
-                </Link>
+                {adminLinks.map((link) => {
+                  const active = isActive(link.href, link.exact);
+                  const Icon = link.icon;
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      className={`flex items-center px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                        active
+                          ? 'bg-white/15 text-white border-l-4 border-[#BA2E34]'
+                          : 'text-slate-300 hover:text-white hover:bg-white/5 border-l-4 border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Icon className={`w-4 h-4 ${active ? 'text-amber-300' : 'text-slate-400'}`} />
+                        <span>{link.label}</span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -290,6 +320,38 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
               );
             })}
           </div>
+
+          {/* Administration — same single navigation on mobile (ADMIN only) */}
+          {user?.role === 'ADMIN' && (
+            <div className="pt-4 border-t border-white/10">
+              <span className="px-3 text-[10px] font-bold uppercase tracking-wider text-amber-300 block mb-2 font-heading">
+                Administration
+              </span>
+              <div className="space-y-1">
+                {adminLinks.map((link) => {
+                  const active = isActive(link.href, link.exact);
+                  const Icon = link.icon;
+                  return (
+                    <Link
+                      key={link.href}
+                      href={link.href}
+                      onClick={() => setIsMobileOpen(false)}
+                      className={`flex items-center px-3.5 py-3 rounded-xl text-xs font-bold ${
+                        active
+                          ? 'bg-white/15 text-white border-l-4 border-[#BA2E34]'
+                          : 'text-slate-300 hover:bg-white/5 border-l-4 border-transparent'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Icon className="w-4 h-4 text-amber-300" />
+                        <span>{link.label}</span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="pt-4 border-t border-white/10 space-y-2">
             <InstallAppButton className="w-full justify-center py-2.5" />
