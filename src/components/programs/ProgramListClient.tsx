@@ -636,7 +636,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
                 <div>
                   {/* Top Badges Header */}
                   <div className="flex items-center justify-between gap-2 mb-3.5">
-                    <div className="flex items-center gap-2">
+                    <div className="relative z-10 flex items-center gap-2">
                       <input
                         type="checkbox"
                         checked={pdfSelectedIds.has(program.id)}
@@ -664,9 +664,15 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
                     )}
                   </div>
 
-                  {/* Degree Title with Hover Accent & Arrow */}
+                  {/* Degree Title with Hover Accent & Arrow. The link is
+                      "stretched" over the whole card (after:inset-0 against
+                      the card's relative root) so clicking the title — or
+                      anywhere else on the card — reaches the detail page.
+                      The card's own interactive elements (PDF checkbox,
+                      breakdown toggle, action buttons) carry relative z-10
+                      so their clicks stay theirs and never navigate. */}
                   <h3 className="font-extrabold text-base text-[#0B2553] leading-snug line-clamp-2 group-hover:text-[#2563EB] transition-colors">
-                    <Link href={detailUrl} className="flex items-start justify-between gap-1 group/title">
+                    <Link href={detailUrl} className="flex items-start justify-between gap-1 group/title after:absolute after:inset-0 after:content-['']">
                       <span>{program.title}</span>
                       <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover/title:text-[#2563EB] group-hover/title:translate-x-0.5 group-hover/title:-translate-y-0.5 transition-all shrink-0 mt-0.5" />
                     </Link>
@@ -765,7 +771,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
                     type="button"
                     onClick={() => setExpandedProgramId((current) => current === program.id ? null : program.id)}
                     aria-expanded={expandedProgramId === program.id}
-                    className="mt-3.5 w-full flex items-center justify-between rounded-xl border border-slate-200/80 bg-white/70 hover:bg-slate-50 px-3.5 py-2 text-left text-[11px] font-bold text-[#0B2553] transition-all cursor-pointer shadow-2xs group/btn"
+                    className="relative z-10 mt-3.5 w-full flex items-center justify-between rounded-xl border border-slate-200/80 bg-white/70 hover:bg-slate-50 px-3.5 py-2 text-left text-[11px] font-bold text-[#0B2553] transition-all cursor-pointer shadow-2xs group/btn"
                   >
                     <span className="flex items-center gap-1.5">
                       <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
@@ -776,7 +782,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
 
                   {/* Counselor Drawer Body */}
                   {expandedProgramId === program.id && (
-                    <div className="mt-2.5 rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/60 to-indigo-50/30 p-3.5 space-y-2 text-[11px] shadow-inner">
+                    <div className="relative z-10 mt-2.5 rounded-2xl border border-blue-100 bg-gradient-to-b from-blue-50/60 to-indigo-50/30 p-3.5 space-y-2 text-[11px] shadow-inner">
                       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                         {[
                           ['1st Year', program.firstYearFeeMYR],
@@ -816,7 +822,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
                 </div>
 
                 {/* Card Action Buttons */}
-                <div className="mt-5 pt-4 border-t border-slate-100 flex items-center gap-2.5">
+                <div className="relative z-10 mt-5 pt-4 border-t border-slate-100 flex items-center gap-2.5">
                   <Link
                     href={detailUrl}
                     className="flex-1 text-center py-2.5 px-3.5 bg-slate-100/90 hover:bg-[#0B2553] text-slate-700 hover:text-white text-xs font-bold rounded-xl transition-all duration-200 shadow-2xs hover:shadow-md flex items-center justify-center gap-1 group/breakdown"
