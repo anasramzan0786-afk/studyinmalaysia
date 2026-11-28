@@ -93,6 +93,10 @@ model Program {
   inquiries         Inquiry[]
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
+
+  @@index([universityId])
+  @@index([degreeLevel])
+  @@index([tuitionMYR])
 }
 
 model SemesterSchedule {
@@ -102,6 +106,8 @@ model SemesterSchedule {
   semester   String
   tuitionMYR Float
   miscMYR    Float
+
+  @@index([programId])
 }
 
 model Inquiry {
@@ -179,9 +185,13 @@ model StudentCase {
   
   referrals         BranchReferral[]
   timelineLogs      CaseTimelineLog[]
-  
+
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
+
+  @@index([status])
+  @@index([branch])
+  @@index([counselorId])
 }
 
 model TrackedCounselor {
