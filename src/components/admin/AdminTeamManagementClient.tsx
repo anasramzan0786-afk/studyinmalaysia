@@ -174,6 +174,8 @@ export function AdminTeamManagementClient({
   const [isEditPanelModalOpen, setIsEditPanelModalOpen] = useState(false);
   const [isAddCounselorModalOpen, setIsAddCounselorModalOpen] = useState(false);
   const [selectedCase, setSelectedCase] = useState<StudentCaseItem | null>(null);
+  // Row id whose quick stage change is currently saving (Phase 3)
+  const [stageUpdatingId, setStageUpdatingId] = useState<string | null>(null);
 
   // Form states for New Case (Simplified student details: passport/EMGS optional)
   const [newCaseData, setNewCaseData] = useState({
@@ -657,6 +659,37 @@ export function AdminTeamManagementClient({
       notify(newEmgs ? 'EMGS Marked as Paid!' : 'EMGS Status Reset');
     } catch (err: any) {
       notify(err.message, 'error');
+    }
+  };
+
+  // Handle Quick Stage Change directly from the pipeline row (Phase 3).
+  // PATCH /api/admin/cases is a true partial update — only the fields sent are
+  // changed, everything else on the case is left untouched — and the endpoint
+  // writes the CaseTimelineLog entry for the status change itself.
+  const handleQuickStageChange = async (item: StudentCaseItem, newStatus: string) => {
+    if (newStatus === item.status) return;
+    const fromLabel = CASE_STAGES.find((s) => s.value === item.status)?.label || item.status;
+    const toLabel = CASE_STAGES.find((s) => s.value === newStatus)?.label || newStatus;
+    if (!confirm(`Change stage for "${item.studentName}" from "${fromLabel}" to "${toLabel}"?`)) return;
+    setStageUpdatingId(item.id);
+    try {
+      const res = await fetch('/api/admin/cases', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: item.id,
+          status: newStatus,
+          timelineNote: 'Stage changed via the quick stage control in the pipeline table.',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to change stage');
+      setCases((prev) => prev.map((c) => (c.id === item.id ? data.case : c)));
+      notify(`Stage updated for ${data.case.studentName}: ${toLabel}`);
+    } catch (err: any) {
+      notify(err.message, 'error');
+    } finally {
+      setStageUpdatingId(null);
     }
   };
 
@@ -1286,6 +1319,23 @@ export function AdminTeamManagementClient({
                                 </span>
                               )}
                             </div>
+                            {/* Quick stage change (Phase 3): one-click stage move without opening the Progress modal */}
+                            <select
+                              value={item.status}
+                              disabled={stageUpdatingId === item.id}
+                              onChange={(e) => handleQuickStageChange(item, e.target.value)}
+                              title="Quickly change this case's stage"
+                              className="mt-1.5 w-full max-w-[200px] text-[10px] font-bold border border-slate-300 rounded-lg px-1.5 py-1 bg-white text-slate-700 focus:ring-2 focus:ring-blue-600 focus:outline-hidden disabled:opacity-50 cursor-pointer"
+                            >
+                              {!CASE_STAGES.some((s) => s.value === item.status) && (
+                                <option value={item.status}>{item.status}</option>
+                              )}
+                              {CASE_STAGES.map((s) => (
+                                <option key={s.value} value={s.value}>
+                                  {s.label}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         </td>
 
