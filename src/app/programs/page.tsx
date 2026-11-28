@@ -17,9 +17,33 @@ let universities: any[] = [];
 try {
   [programs, universities] = await Promise.all([
     db.program.findMany({
-      include: { 
+      // List payload: only the fields the program cards render / compute from
+      // (incl. everything getFirstYearTuition needs). Long-text fields such as
+      // description, documentsReq and miscBreakdown stay on the detail page.
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        degreeLevel: true,
+        faculty: true,
+        duration: true,
+        durationYears: true,
+        intakeMonths: true,
+        tuitionMYR: true,
+        firstYearFeeMYR: true,
+        secondYearFeeMYR: true,
+        thirdYearFeeMYR: true,
+        fourthYearFeeMYR: true,
+        emgsFeeMYR: true,
+        miscFeesMYR: true,
+        totalInitialMYR: true,
+        scholarship: true,
+        badgeText: true,
+        academicReq: true,
+        englishReq: true,
+        pakistanNotes: true,
         university: { select: { id: true, name: true, shortName: true, logo: true, location: true } },
-        semesterSchedules: true,
+        semesterSchedules: { select: { semester: true, tuitionMYR: true, miscMYR: true } },
       },
       orderBy: { tuitionMYR: 'asc' },
     }),

@@ -119,6 +119,10 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
   const [currency, setCurrency] = useState<'MYR' | 'PKR' | 'USD'>('MYR');
   const [expandedProgramId, setExpandedProgramId] = useState<string | null>(null);
 
+  // Render cards in parts: only the first batch is in the DOM initially
+  const CARDS_PER_BATCH = 24;
+  const [visibleCount, setVisibleCount] = useState(CARDS_PER_BATCH);
+
   // Live exchange rates state (daily updated)
   const [exchangeRate, setExchangeRate] = useState<number>(DEFAULT_MYR_TO_PKR_RATE);
   const [usdRate, setUsdRate] = useState<number>(DEFAULT_USD_TO_MYR_RATE);
@@ -307,6 +311,13 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
       return 0;
     });
   }, [initialPrograms, deferredSearch, degree, selectedUni, maxBudget, tuitionCap, discipline, sortBy, duration, intake]);
+
+  // Reset the visible batch whenever the filtered result set changes
+  useEffect(() => {
+    setVisibleCount(CARDS_PER_BATCH);
+  }, [filteredPrograms]);
+
+  const visiblePrograms = filteredPrograms.slice(0, visibleCount);
 
   const formatPrice = (amountMYR: number | null | undefined) => {
     if (currency === 'USD') return formatUSD(amountMYR, usdRate);
@@ -584,7 +595,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredPrograms.map((program) => {
+          {visiblePrograms.map((program) => {
             const yearlyRenewalFee = getYearlyVisaRenewalFee(program);
             const detailUrl = getDetailUrl(program.slug);
             const totalFirstYear = getTotalFirstYearBudget(program);
@@ -792,6 +803,22 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Show more cards */}
+      {visibleCount < filteredPrograms.length && (
+        <div className="text-center pt-2">
+          <button
+            type="button"
+            onClick={() => setVisibleCount((count) => count + CARDS_PER_BATCH)}
+            className="px-6 py-3 bg-[#0B2553] text-white text-xs font-bold rounded-xl hover:bg-[#3A60A1] shadow-xs cursor-pointer"
+          >
+            Show More Programs
+          </button>
+          <p className="text-xs text-slate-500 mt-2">
+            Showing {visiblePrograms.length} of {filteredPrograms.length} programs
+          </p>
         </div>
       )}
     </div>
