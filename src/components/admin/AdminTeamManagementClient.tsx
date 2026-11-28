@@ -2154,6 +2154,36 @@ export function AdminTeamManagementClient({
                 </label>
               </div>
 
+              {/* Phase 3 guard: display-only warning when the "Case Closed" flag and
+                  the selected stage contradict each other. Saving is never blocked. */}
+              {(() => {
+                const effectiveStatus = updateFormData.reachedMalaysia ? 'PROCESS_COMPLETED' : updateFormData.status;
+                const isClosingStage = effectiveStatus === 'PROCESS_COMPLETED' || effectiveStatus === 'DROPPED_REJECTED';
+                if (updateFormData.bookingDone && !isClosingStage) {
+                  return (
+                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold rounded-xl px-3 py-2.5">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
+                      <span>
+                        Heads up: &ldquo;Case Closed (Booking Done)&rdquo; is ticked, but the stage above is not a closing
+                        stage (Reached Malaysia / Withdrawn&ndash;Rejected). You can still save &mdash; this is only a reminder.
+                      </span>
+                    </div>
+                  );
+                }
+                if (!updateFormData.bookingDone && isClosingStage) {
+                  return (
+                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold rounded-xl px-3 py-2.5">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-px" />
+                      <span>
+                        Heads up: this is a closing stage, but &ldquo;Case Closed (Booking Done)&rdquo; is not ticked.
+                        You can still save &mdash; this is only a reminder.
+                      </span>
+                    </div>
+                  );
+                }
+                return null;
+              })()}
+
               {/* Offer Letter & EMGS Section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
                 <div>
