@@ -65,9 +65,6 @@ const INK = '#0f172a';
 const SLATE_600 = '#475569';
 const SLATE_500 = '#64748b';
 const LINE = '#e2e8f0';
-const BAND_DARK = '#101828';
-const BAND_GREEN_BG = '#d9f2c2';
-const BAND_GREEN_INK = '#1d4d1f';
 
 const styles = StyleSheet.create({
   page: {
@@ -190,42 +187,58 @@ const styles = StyleSheet.create({
   subtotalLabel: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
   subtotalValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
 
-  // Total bands
-  bandDark: {
-    marginTop: 12,
-    backgroundColor: BAND_DARK,
-    borderRadius: 10,
-    paddingVertical: 7,
-    paddingHorizontal: 14,
+  // Single summary box — mirrors the portal program card's budget module:
+  // one bordered box, a green header with the complete budget, then the
+  // two figures it is made of.
+  summaryBox: {
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: LINE,
+    borderRadius: 12,
+    backgroundColor: '#f8fafc',
+    padding: 10,
   },
-  bandGreen: {
-    marginTop: 8,
-    backgroundColor: BAND_GREEN_BG,
-    borderRadius: 10,
-    paddingVertical: 11,
-    paddingHorizontal: 14,
+  summaryHeader: {
+    backgroundColor: '#047857',
+    borderRadius: 8,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
   },
-  bandTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  bandLabelDark: {
-    fontSize: 8,
+  summaryHeaderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  summaryLabel: {
+    fontSize: 8.5,
     fontFamily: 'Helvetica-Bold',
     color: '#ffffff',
     letterSpacing: 1.1,
     textTransform: 'uppercase',
   },
-  bandLabelGreen: {
-    fontSize: 8,
+  summaryPill: {
+    fontSize: 7,
     fontFamily: 'Helvetica-Bold',
-    color: BAND_GREEN_INK,
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
+    color: '#ffffff',
+    backgroundColor: '#065f46',
+    borderRadius: 999,
+    paddingVertical: 2,
+    paddingHorizontal: 7,
   },
-  bandCaptionDark: { fontSize: 7.5, color: '#cbd5e1', marginTop: 2 },
-  bandCaptionGreen: { fontSize: 7.5, color: BAND_GREEN_INK, marginTop: 2 },
-  bandAmountGold: { fontSize: 14.5, fontFamily: 'Helvetica-Bold', color: GOLD },
-  bandAmountGreen: { fontSize: 16, fontFamily: 'Helvetica-Bold', color: BAND_GREEN_INK },
-  bandPkrDark: { fontSize: 8.5, color: '#e2e8f0', marginTop: 5 },
-  bandPkrGreen: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: BAND_GREEN_INK, marginTop: 6 },
+  summaryAmountRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-end',
+    marginTop: 5,
+  },
+  summaryAmount: { fontSize: 17, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
+  summaryPkr: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: '#fde68a', textAlign: 'right' },
+  summaryRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingTop: 8,
+    paddingHorizontal: 2,
+  },
+  summaryRowLabel: { fontSize: 9.5, color: SLATE_600 },
+  summaryRowValue: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: NAVY, textAlign: 'right' },
+  summaryRowPkr: { fontSize: 8, color: SLATE_500, textAlign: 'right', marginTop: 1 },
 
   // Scholarship note
   scholarshipNote: {
@@ -383,45 +396,40 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
           </View>
           <Text style={styles.feeValue}>{formatMYR(miscFee)}</Text>
         </View>
-        <View style={styles.subtotalRow}>
-          <Text style={styles.subtotalLabel}>One-time package</Text>
-          <Text style={styles.subtotalValue}>{formatMYR(upfrontTotal)}</Text>
-        </View>
-
-        {/* First Year Fees — dark band */}
-        <View style={styles.bandDark}>
-          <View style={styles.bandTop}>
-            <View>
-              <Text style={styles.bandLabelDark}>First Year Tuition Fees</Text>
-              <Text style={styles.bandCaptionDark}>Tuition only — one-time charges not included</Text>
+        {/* Single summary box — the same shape as the portal program card */}
+        <View style={styles.summaryBox}>
+          <View style={styles.summaryHeader}>
+            <View style={styles.summaryHeaderTop}>
+              <Text style={styles.summaryLabel}>First Year Complete Budget</Text>
+              <Text style={styles.summaryPill}>Tuition + One-time</Text>
             </View>
-            <Text style={styles.bandAmountGold}>{formatMYR(firstYearFees)}</Text>
+            <View style={styles.summaryAmountRow}>
+              <Text style={styles.summaryAmount}>{formatMYR(totalBudget)}</Text>
+              <Text style={styles.summaryPkr}>{pkrLine(totalBudget)}</Text>
+            </View>
           </View>
-          <Text style={styles.bandPkrDark}>{pkrLine(firstYearFees)}</Text>
-        </View>
 
-        {/* First Year Budget — green band */}
-        <View style={styles.bandGreen}>
-          <View style={styles.bandTop}>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryRowLabel}>First Year Tuition Fees</Text>
             <View>
-              <Text style={styles.bandLabelGreen}>First Year Complete Budget</Text>
-              <Text style={styles.bandCaptionGreen}>
-                First Year Tuition Fees + one-time package (EMGS, admin &amp; bond)
+              <Text style={styles.summaryRowValue}>{formatMYR(firstYearFees)}</Text>
+              <Text style={styles.summaryRowPkr}>{pkrLine(firstYearFees)}</Text>
+            </View>
+          </View>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryRowLabel}>One-time package (EMGS, admin &amp; bond)</Text>
+            <Text style={styles.summaryRowValue}>{formatMYR(upfrontTotal)}</Text>
+          </View>
+
+          {showScholarship ? (
+            <View style={[styles.scholarshipNote, { marginTop: 8 }]}>
+              <Text style={styles.scholarshipText}>
+                Scholarship / Rebate: {truncate(program.scholarship as string, 220)}
               </Text>
             </View>
-            <Text style={styles.bandAmountGreen}>{formatMYR(totalBudget)}</Text>
-          </View>
-          <Text style={styles.bandPkrGreen}>{pkrLine(totalBudget)}</Text>
+          ) : null}
         </View>
       </View>
-
-      {showScholarship ? (
-        <View style={styles.scholarshipNote}>
-          <Text style={styles.scholarshipText}>
-            Scholarship / Rebate: {truncate(program.scholarship as string, 220)}
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
