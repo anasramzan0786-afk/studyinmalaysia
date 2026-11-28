@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { cache } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
@@ -21,16 +21,27 @@ interface UniversityDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: UniversityDetailPageProps) {
-  const { slug } = await params;
-  const uni = await db.university.findFirst({
+// One query per request, shared by generateMetadata and the page body
+// (React cache dedupes within the request; no cross-request staleness).
+const getUniversityBySlug = cache(async (slug: string) => {
+  return db.university.findFirst({
     where: {
       OR: [
         { slug },
         { id: slug },
       ],
     },
+    include: {
+      programs: {
+        orderBy: { tuitionMYR: 'asc' },
+      },
+    },
   });
+});
+
+export async function generateMetadata({ params }: UniversityDetailPageProps) {
+  const { slug } = await params;
+  const uni = await getUniversityBySlug(slug);
 
   if (!uni) return { title: 'University Not Found' };
 
@@ -47,19 +58,7 @@ export async function generateMetadata({ params }: UniversityDetailPageProps) {
 
 export default async function UniversityDetailPage({ params }: UniversityDetailPageProps) {
   const { slug } = await params;
-  const university = await db.university.findFirst({
-    where: {
-      OR: [
-        { slug },
-        { id: slug },
-      ],
-    },
-    include: {
-      programs: {
-        orderBy: { tuitionMYR: 'asc' },
-      },
-    },
-  });
+  const university = await getUniversityBySlug(slug);
 
   if (!university) {
     notFound();

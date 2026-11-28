@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { cache } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
@@ -28,17 +28,26 @@ interface ProgramDetailPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export async function generateMetadata({ params }: ProgramDetailPageProps) {
-  const { slug } = await params;
-  const program = await db.program.findFirst({
+// One query per request, shared by generateMetadata and the page body
+// (React cache dedupes within the request; no cross-request staleness).
+const getProgramBySlug = cache(async (slug: string) => {
+  return db.program.findFirst({
     where: {
       OR: [
         { slug },
         { id: slug },
       ],
     },
-    include: { university: true },
+    include: {
+      university: true,
+      semesterSchedules: true,
+    },
   });
+});
+
+export async function generateMetadata({ params }: ProgramDetailPageProps) {
+  const { slug } = await params;
+  const program = await getProgramBySlug(slug);
 
   if (!program) {
     return { title: 'Program Not Found' };
@@ -57,18 +66,7 @@ export async function generateMetadata({ params }: ProgramDetailPageProps) {
 export default async function ProgramDetailPage({ params }: ProgramDetailPageProps) {
   const { slug } = await params;
   const [program, liveRates] = await Promise.all([
-    db.program.findFirst({
-      where: {
-        OR: [
-          { slug },
-          { id: slug },
-        ],
-      },
-      include: {
-        university: true,
-        semesterSchedules: true,
-      },
-    }),
+    getProgramBySlug(slug),
     getLiveExchangeRates(),
   ]);
 
