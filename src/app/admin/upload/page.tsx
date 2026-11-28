@@ -62,6 +62,67 @@ interface UniversityOption {
   shortName: string;
 }
 
+interface PreviewRowOutcome {
+  row: number;
+  title: string;
+  action: 'create' | 'update' | 'skip';
+  reason?: string;
+}
+
+interface SkippedRowReport {
+  row: number;
+  title: string;
+  reason: string;
+}
+
+// Compact guidance shown on the CSV File and Paste tabs (Importer v2)
+function CsvHelpBlock() {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs text-slate-600">
+      <p className="font-bold text-slate-800 flex items-center gap-1.5">
+        <Info className="w-3.5 h-3.5 text-blue-600" />
+        <span>Required columns &amp; import rules</span>
+      </p>
+      <p>
+        <strong className="text-slate-700">Required:</strong>{' '}
+        <code className="font-mono text-[11px]">title</code>,{' '}
+        <code className="font-mono text-[11px]">universityName</code>,{' '}
+        <code className="font-mono text-[11px]">degreeLevel</code>.{' '}
+        <strong className="text-slate-700">Optional:</strong>{' '}
+        <code className="font-mono text-[11px]">
+          faculty, duration, intakeMonths, tuitionMYR, firstYearFeeMYR, secondYearFeeMYR, thirdYearFeeMYR,
+          fourthYearFeeMYR, emgsFeeMYR, miscFeesMYR, totalInitialMYR, scholarship, academicReq, englishReq,
+          pakistanNotes
+        </code>{' '}
+        (plus <code className="font-mono text-[11px]">id</code> when re-importing an export).
+      </p>
+      <p className="font-mono text-[11px] bg-white border border-slate-200 rounded-lg px-2.5 py-2 overflow-x-auto whitespace-nowrap">
+        Bachelor of Computer Science (Hons),Lincoln University College (LUC),Bachelor&apos;s Degree,School of
+        Computing,3 Years,&quot;January, May, September&quot;,60000,20000,20000,20000,0,3500,7500,11000,Merit
+        Discount,Min 50% in FSc,IELTS 5.5,Payable on eVAL approval
+      </p>
+      <ul className="list-disc list-inside space-y-0.5">
+        <li>
+          <strong className="text-slate-700">No duplicates:</strong> a row whose university + title match an
+          existing program <em>updates</em> that program instead of creating a copy.
+        </li>
+        <li>
+          <strong className="text-slate-700">Blank = untouched:</strong> on update, empty cells leave the stored
+          values unchanged — only the columns you fill in are written.
+        </li>
+        <li>
+          <strong className="text-slate-700">University names must match exactly</strong> (see “Valid Universities
+          List” above); unmatched rows are skipped and reported, never guessed.
+        </li>
+        <li>
+          Use <strong className="text-slate-700">Preview Import</strong> before importing to see exactly which
+          rows will be created, updated or skipped.
+        </li>
+      </ul>
+    </div>
+  );
+}
+
 export default function BulkUploadPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [parsedData, setParsedData] = useState<ParsedRow[]>([]);
@@ -74,7 +135,16 @@ export default function BulkUploadPage() {
     updatedCount?: number;
     skippedCount?: number;
     errors: string[];
+    skipped?: SkippedRowReport[];
   } | null>(null);
+  const [previewResult, setPreviewResult] = useState<{
+    createCount: number;
+    updateCount: number;
+    skipCount: number;
+    rows: PreviewRowOutcome[];
+  } | null>(null);
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const [importProgress, setImportProgress] = useState<string | null>(null);
   const [rawText, setRawText] = useState('');
   const [activeTab, setActiveTab] = useState<'import' | 'export'>('import');
   const [uploadMode, setUploadMode] = useState<'ai' | 'file' | 'text'>('ai');
@@ -519,6 +589,7 @@ export default function BulkUploadPage() {
       .filter((r) => r.title.length > 0);
 
     setParsedData(rawCleaned);
+    setPreviewResult(null);
     setCurrentPage(1);
     setSearchTerm('');
     setStatusFilter('all');
@@ -666,6 +737,7 @@ export default function BulkUploadPage() {
 
   // Update a single cell in the preview
   const updateRowField = <K extends keyof ParsedRow>(id: string, field: K, value: ParsedRow[K]) => {
+    setPreviewResult(null); // any edit invalidates a previous dry-run preview
     setParsedData((prev) => {
       const updated = prev.map((row) => {
         if (row.id === id) {
@@ -687,23 +759,108 @@ export default function BulkUploadPage() {
 
   // Remove single row from preview
   const removeRow = (id: string) => {
+    setPreviewResult(null);
     setParsedData((prev) => prev.filter((r) => r.id !== id));
   };
 
-  // Commit data to database
-  const handleCommitToDatabase = async (onlyValid: boolean = false) => {
-    const rowsToUpload = onlyValid
-      ? parsedData.filter((r) => r.status === 'valid' || r.status === 'warning')
-      : parsedData;
+  const buildPayload = (rows: ParsedRow[]) =>
+    rows.map((r) => ({
+      id: r.programDbId,
+      title: r.title,
+      universityName: r.universityName,
+      universityId: r.universityId,
+      degreeLevel: r.degreeLevel,
+      faculty: r.faculty,
+      duration: r.duration,
+      intakeMonths: r.intakeMonths,
+      tuitionMYR: r.tuitionMYR,
+      firstYearFeeMYR: r.firstYearFeeMYR,
+      secondYearFeeMYR: r.secondYearFeeMYR,
+      thirdYearFeeMYR: r.thirdYearFeeMYR,
+      fourthYearFeeMYR: r.fourthYearFeeMYR,
+      emgsFeeMYR: r.emgsFeeMYR,
+      miscFeesMYR: r.miscFeesMYR,
+      totalInitialMYR: r.totalInitialMYR,
+      scholarship: r.scholarship,
+      academicReq: r.academicReq,
+      englishReq: r.englishReq,
+      pakistanNotes: r.pakistanNotes,
+    }));
+
+  // Dry-run preview: asks the server to run the exact same matching and
+  // validation as the real import, without writing anything. Large files
+  // are previewed in sequential batches of 500 rows (the per-request cap).
+  const handlePreviewImport = async () => {
+    if (parsedData.length === 0) return;
+
+    setIsPreviewing(true);
+    setImportResult(null);
+    setPreviewResult(null);
+
+    try {
+      const CHUNK = 500;
+      const rows: PreviewRowOutcome[] = [];
+      let createCount = 0;
+      let updateCount = 0;
+      let skipCount = 0;
+
+      for (let start = 0; start < parsedData.length; start += CHUNK) {
+        const chunk = parsedData.slice(start, start + CHUNK);
+        setImportProgress(
+          `Previewing rows ${start + 1}–${start + chunk.length} of ${parsedData.length}...`
+        );
+
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ programs: buildPayload(chunk), dryRun: true }),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Preview failed');
+        }
+
+        createCount += data.createCount || 0;
+        updateCount += data.updateCount || 0;
+        skipCount += data.skipCount || 0;
+        for (const r of (data.rows || []) as PreviewRowOutcome[]) {
+          rows.push({ ...r, row: r.row + start });
+        }
+      }
+
+      setPreviewResult({ createCount, updateCount, skipCount, rows });
+    } catch (err: any) {
+      setImportResult({
+        success: false,
+        importedCount: 0,
+        errors: [err.message || 'Preview failed'],
+      });
+    } finally {
+      setIsPreviewing(false);
+      setImportProgress(null);
+    }
+  };
+
+  // Commit data to database. Partial by default: valid rows are imported,
+  // rows the server cannot match are skipped, reported, and left in the
+  // editor. Files over 500 rows are sent as sequential batches so there is
+  // no practical row ceiling.
+  const handleCommitToDatabase = async () => {
+    const rowsToUpload = parsedData;
 
     if (rowsToUpload.length === 0) {
-      alert('No eligible rows to import.');
+      alert('No rows to import.');
       return;
     }
 
+    const importableCount = previewResult
+      ? previewResult.createCount + previewResult.updateCount
+      : rowsToUpload.length;
+
     if (
       !window.confirm(
-        `Import ${rowsToUpload.length} program${rowsToUpload.length === 1 ? '' : 's'} into the team database?`
+        `Import ${importableCount} program${importableCount === 1 ? '' : 's'} into the team database? Rows that cannot be matched will be skipped and reported.`
       )
     ) {
       return;
@@ -713,68 +870,79 @@ export default function BulkUploadPage() {
     setImportResult(null);
 
     try {
-      const payload = rowsToUpload.map((r) => ({
-        id: r.programDbId,
-        title: r.title,
-        universityName: r.universityName,
-        universityId: r.universityId,
-        degreeLevel: r.degreeLevel,
-        faculty: r.faculty,
-        duration: r.duration,
-        intakeMonths: r.intakeMonths,
-        tuitionMYR: r.tuitionMYR,
-        firstYearFeeMYR: r.firstYearFeeMYR,
-        secondYearFeeMYR: r.secondYearFeeMYR,
-        thirdYearFeeMYR: r.thirdYearFeeMYR,
-        fourthYearFeeMYR: r.fourthYearFeeMYR,
-        emgsFeeMYR: r.emgsFeeMYR,
-        miscFeesMYR: r.miscFeesMYR,
-        totalInitialMYR: r.totalInitialMYR,
-        scholarship: r.scholarship,
-        academicReq: r.academicReq,
-        englishReq: r.englishReq,
-        pakistanNotes: r.pakistanNotes,
-      }));
+      const CHUNK = 500;
+      let createdCount = 0;
+      let updatedCount = 0;
+      const skippedAll: SkippedRowReport[] = [];
+      const skippedRowsKept: ParsedRow[] = [];
 
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ programs: payload, allowPartial: onlyValid }),
-      });
+      for (let start = 0; start < rowsToUpload.length; start += CHUNK) {
+        const chunk = rowsToUpload.slice(start, start + CHUNK);
+        setImportProgress(
+          `Importing rows ${start + 1}–${start + chunk.length} of ${rowsToUpload.length}...`
+        );
 
-      const data = await res.json();
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ programs: buildPayload(chunk) }),
+        });
+        const data = await res.json();
 
-      if (!res.ok) {
-        throw {
-          message: data.error || 'Failed to upload data',
-          errors: data.errors || [],
-        };
+        if (!res.ok) {
+          // Whole batch failed (e.g. server error): keep its rows in the
+          // editor and report the failure, but continue with other batches.
+          chunk.forEach((r) => skippedRowsKept.push(r));
+          const batchErrors: string[] =
+            Array.isArray(data.errors) && data.errors.length > 0
+              ? data.errors
+              : [`Rows ${start + 1}–${start + chunk.length}: ${data.error || 'Import failed for this batch'}`];
+          batchErrors.forEach((reason) => skippedAll.push({ row: 0, title: '', reason }));
+          continue;
+        }
+
+        createdCount += data.createdCount || 0;
+        updatedCount += data.updatedCount || 0;
+
+        const skippedIndexes = new Set<number>();
+        for (const s of (data.skipped || []) as SkippedRowReport[]) {
+          skippedAll.push({ row: s.row + start, title: s.title, reason: s.reason });
+          skippedIndexes.add(s.row - 1);
+        }
+        chunk.forEach((r, idx) => {
+          if (skippedIndexes.has(idx)) skippedRowsKept.push(r);
+        });
       }
+
+      const errors = skippedAll.map((s) =>
+        s.row > 0 ? `Row ${s.row} (${s.title}): ${s.reason} — skipped` : s.reason
+      );
 
       setImportResult({
-        success: true,
-        importedCount: data.importedCount,
-        createdCount: data.createdCount,
-        updatedCount: data.updatedCount,
-        skippedCount: data.skippedCount || 0,
-        errors: data.errors || [],
+        success: createdCount + updatedCount > 0 || skippedAll.length === 0,
+        importedCount: createdCount + updatedCount,
+        createdCount,
+        updatedCount,
+        skippedCount: skippedAll.length,
+        errors,
+        skipped: skippedAll,
       });
 
-      // Clear imported rows or keep erroneous rows
-      if (onlyValid) {
-        setParsedData((prev) => prev.filter((r) => r.status === 'error'));
-      } else {
-        setParsedData([]);
+      // Imported rows leave the editor; skipped rows stay for fixing.
+      setParsedData(skippedRowsKept);
+      if (skippedRowsKept.length === 0) {
         setFileName(null);
       }
+      setPreviewResult(null);
     } catch (err: any) {
       setImportResult({
         success: false,
         importedCount: 0,
-        errors: Array.isArray(err.errors) && err.errors.length > 0 ? err.errors : [err.message || 'Network error'],
+        errors: [err.message || 'Network error'],
       });
     } finally {
       setIsUploading(false);
+      setImportProgress(null);
     }
   };
 
@@ -1280,6 +1448,8 @@ export default function BulkUploadPage() {
                 </button>
               </div>
             )}
+
+            {(uploadMode === 'file' || uploadMode === 'text') && <CsvHelpBlock />}
           </div>
 
           {/* Feedback Result Banner */}
@@ -1422,6 +1592,7 @@ export default function BulkUploadPage() {
                   <button
                     onClick={() => {
                       setParsedData([]);
+                      setPreviewResult(null);
                       setFileName(null);
                     }}
                     className="px-3 py-2 text-xs font-bold text-red-600 hover:bg-red-50 rounded-xl transition-colors flex items-center gap-1"
@@ -1430,37 +1601,107 @@ export default function BulkUploadPage() {
                     <span>Discard</span>
                   </button>
 
-                  {errorRowsCount > 0 && (
-                    <button
-                      onClick={() => handleCommitToDatabase(true)}
-                      disabled={isUploading || validRowsCount + warningRowsCount === 0}
-                      className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 disabled:opacity-50"
-                      title="Imports all valid rows and leaves error rows in this table for you to fix."
-                    >
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Import Valid Only ({validRowsCount + warningRowsCount})</span>
-                    </button>
-                  )}
-
                   <button
-                    onClick={() => handleCommitToDatabase(false)}
-                    disabled={isUploading || errorRowsCount > 0}
-                    className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
+                    onClick={handlePreviewImport}
+                    disabled={isPreviewing || isUploading}
+                    className="px-4 py-2.5 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-xl shadow-xs transition-all active:scale-95 flex items-center gap-1.5 disabled:opacity-50"
+                    title="Runs the server's matching and validation without writing anything to the database."
                   >
-                    {isUploading ? (
+                    {isPreviewing ? (
                       <>
-                        <RefreshCw className="w-4 h-4 animate-spin" />
-                        <span>Writing to Database...</span>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Previewing...</span>
                       </>
                     ) : (
                       <>
-                        <Database className="w-4 h-4" />
-                        <span>Commit All ({parsedData.length})</span>
+                        <FileCheck className="w-3.5 h-3.5 text-blue-300" />
+                        <span>Preview Import</span>
                       </>
                     )}
                   </button>
+
+                  {previewResult && (
+                    <button
+                      onClick={handleCommitToDatabase}
+                      disabled={
+                        isUploading || previewResult.createCount + previewResult.updateCount === 0
+                      }
+                      className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-emerald-700 hover:from-emerald-700 hover:to-emerald-800 text-white font-bold text-xs rounded-xl shadow-md transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
+                    >
+                      {isUploading ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin" />
+                          <span>Writing to Database...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Database className="w-4 h-4" />
+                          <span>
+                            Import {previewResult.createCount + previewResult.updateCount} Program
+                            {previewResult.createCount + previewResult.updateCount === 1 ? '' : 's'}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )}
                 </div>
               </div>
+
+              {/* Progress indicator for chunked preview / import */}
+              {importProgress && (
+                <p className="flex items-center gap-2 text-xs font-semibold text-blue-700" aria-live="polite">
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>{importProgress}</span>
+                </p>
+              )}
+
+              {/* Dry-run preview summary */}
+              {previewResult && (
+                <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+                  <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+                    <span className="text-slate-800">Import preview — nothing has been written yet:</span>
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      {previewResult.createCount} to create
+                    </span>
+                    <span className="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 border border-blue-200">
+                      {previewResult.updateCount} to update
+                    </span>
+                    {previewResult.skipCount > 0 && (
+                      <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-800 border border-red-200">
+                        {previewResult.skipCount} to skip
+                      </span>
+                    )}
+                  </div>
+                  <div className="max-h-56 overflow-y-auto rounded-lg border border-blue-100 bg-white p-3">
+                    <ul className="space-y-1 text-[11px] text-slate-700">
+                      {previewResult.rows.map((r) => (
+                        <li key={r.row} className="flex gap-2">
+                          <span className="font-mono text-slate-400 w-12 shrink-0">#{r.row}</span>
+                          <span
+                            className={`font-bold w-14 shrink-0 ${
+                              r.action === 'create'
+                                ? 'text-emerald-700'
+                                : r.action === 'update'
+                                ? 'text-blue-700'
+                                : 'text-red-600'
+                            }`}
+                          >
+                            {r.action.toUpperCase()}
+                          </span>
+                          <span className="flex-1">
+                            {r.title}
+                            {r.reason ? ` — ${r.reason}` : ''}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Editing any row clears this preview — run Preview Import again before importing so the
+                    summary matches the table.
+                  </p>
+                </div>
+              )}
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <label className="relative flex-1">
