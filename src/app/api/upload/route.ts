@@ -26,6 +26,47 @@ interface BulkProgramInput {
   pakistanNotes?: string;
 }
 
+type RowAction = 'create' | 'update' | 'skip';
+
+interface RowOutcome {
+  row: number;
+  title: string;
+  action: RowAction;
+  reason?: string;
+}
+
+interface ExistingProgramRecord {
+  id: string;
+  universityId: string;
+  title: string;
+  slug: string;
+  firstYearFeeMYR: number | null;
+  secondYearFeeMYR: number | null;
+  thirdYearFeeMYR: number | null;
+  fourthYearFeeMYR: number | null;
+  emgsFeeMYR: number | null;
+  miscFeesMYR: number | null;
+  totalInitialMYR: number | null;
+}
+
+interface PreparedRow {
+  item: BulkProgramInput;
+  universityId: string;
+  rowNumber: number;
+  title: string;
+  existingProgramId?: string;
+  degreeLevel: string;
+  degreeLevelProvided: boolean;
+  statedTuition?: number; // undefined = tuition column absent/blank in the row
+}
+
+// "Present" checks: a field only counts as provided when it carries a real
+// value. Blank CSV cells must never overwrite stored data on update.
+const hasStr = (v?: string) => typeof v === 'string' && v.trim() !== '';
+const hasNum = (v?: number) =>
+  v !== undefined && v !== null && (v as unknown) !== '' && Number.isFinite(Number(v));
+const numOrUndef = (v?: number) => (hasNum(v) ? Number(v) : undefined);
+
 export async function POST(request: Request) {
   try {
     const session = await getAuthSession();
@@ -34,9 +75,14 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { programs, allowPartial = false } = body as { 
+    const {
+      programs,
+      allowPartial = true,
+      dryRun = false,
+    } = body as {
       programs: BulkProgramInput[];
       allowPartial?: boolean;
+      dryRun?: boolean;
     };
 
     if (!Array.isArray(programs) || programs.length === 0) {
@@ -47,7 +93,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Bulk upload supports up to 500 program rows per request.' }, { status: 400 });
     }
 
-    // 1. Fetch all existing universities for robust matching
+    // 1. Fetch all existing universities for matching
     const existingUniversities = await db.university.findMany({
       select: { id: true, name: true, shortName: true },
     });
@@ -59,13 +105,27 @@ export async function POST(request: Request) {
       );
     }
 
-    // 2. Fetch existing programs for intelligent upsert matching (by ID or by [universityId + normalized title])
+    // 2. Fetch existing programs for upsert matching (by ID or by
+    // [universityId + normalized title]) plus the stored fee values needed to
+    // merge partial updates without wiping fields the CSV left blank.
     const existingPrograms = await db.program.findMany({
-      select: { id: true, universityId: true, title: true, slug: true },
+      select: {
+        id: true,
+        universityId: true,
+        title: true,
+        slug: true,
+        firstYearFeeMYR: true,
+        secondYearFeeMYR: true,
+        thirdYearFeeMYR: true,
+        fourthYearFeeMYR: true,
+        emgsFeeMYR: true,
+        miscFeesMYR: true,
+        totalInitialMYR: true,
+      },
     });
 
-    const existingById = new Map<string, (typeof existingPrograms)[0]>();
-    const existingByUniAndTitle = new Map<string, (typeof existingPrograms)[0]>();
+    const existingById = new Map<string, ExistingProgramRecord>();
+    const existingByUniAndTitle = new Map<string, ExistingProgramRecord>();
 
     for (const p of existingPrograms) {
       existingById.set(p.id, p);
@@ -73,24 +133,21 @@ export async function POST(request: Request) {
       existingByUniAndTitle.set(key, p);
     }
 
-    const errors: string[] = [];
-    const preparedPrograms: Array<{
-      item: BulkProgramInput;
-      universityId: string;
-      rowNumber: number;
-      existingProgramId?: string; // If matched, we UPDATE instead of creating duplicate
-    }> = [];
-
     // Helper to normalize strings for comparison
     const cleanStr = (s?: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
+    const outcomes: RowOutcome[] = [];
+    const preparedPrograms: PreparedRow[] = [];
+
+    // ── Prepare phase: validate + match every row (shared by dry-run and
+    // the real import, so the preview always matches what import will do) ──
     for (let i = 0; i < programs.length; i++) {
       const item = programs[i];
       const rowNum = i + 1;
       const title = (item.title || '').trim();
 
-      if (!title || !item.degreeLevel) {
-        errors.push(`Row ${rowNum}: Title and Degree Level are required.`);
+      if (!title) {
+        outcomes.push({ row: rowNum, title: title || '(untitled)', action: 'skip', reason: 'Title is required.' });
         continue;
       }
 
@@ -113,11 +170,19 @@ export async function POST(request: Request) {
       });
 
       if (invalidNumber) {
-        errors.push(`Row ${rowNum} (${title}): "${invalidNumber[0]}" must be a non-negative number.`);
+        outcomes.push({
+          row: rowNum,
+          title,
+          action: 'skip',
+          reason: `"${invalidNumber[0]}" must be a non-negative number.`,
+        });
         continue;
       }
 
-      // Resolve University
+      // Resolve University — exact matching only (by id, then by name /
+      // shortName, then by normalized alphanumeric name). No substring
+      // guessing: an unmatched university skips the row with a clear reason
+      // instead of silently landing in the wrong university.
       let matchedUni: { id: string; name: string; shortName: string } | undefined;
 
       if (item.universityId) {
@@ -128,62 +193,25 @@ export async function POST(request: Request) {
         const rawTarget = item.universityName.trim();
         const normTarget = cleanStr(rawTarget);
 
-        // A. Exact match by name or shortName (case-insensitive)
-        matchedUni = existingUniversities.find(
-          (u) =>
-            u.name.toLowerCase() === rawTarget.toLowerCase() ||
-            u.shortName.toLowerCase() === rawTarget.toLowerCase()
-        );
-
-        // B. Normalized alphanumeric match
-        if (!matchedUni) {
-          matchedUni = existingUniversities.find(
+        matchedUni =
+          existingUniversities.find(
             (u) =>
-              cleanStr(u.name) === normTarget ||
-              cleanStr(u.shortName) === normTarget
+              u.name.toLowerCase() === rawTarget.toLowerCase() ||
+              u.shortName.toLowerCase() === rawTarget.toLowerCase()
+          ) ||
+          existingUniversities.find(
+            (u) => cleanStr(u.name) === normTarget || cleanStr(u.shortName) === normTarget
           );
-        }
-
-        // C. Substring match
-        if (!matchedUni) {
-          const substringCandidates = existingUniversities.filter((u) => {
-            const uNameClean = cleanStr(u.name);
-            const uShortClean = cleanStr(u.shortName);
-            return (
-              uNameClean.includes(normTarget) ||
-              normTarget.includes(uShortClean) ||
-              (uShortClean.length >= 3 && normTarget.includes(uShortClean))
-            );
-          });
-
-          if (substringCandidates.length === 1) {
-            matchedUni = substringCandidates[0];
-          } else if (substringCandidates.length > 1) {
-            matchedUni = substringCandidates.sort(
-              (a, b) => Math.abs(a.name.length - rawTarget.length) - Math.abs(b.name.length - rawTarget.length)
-            )[0];
-          }
-        }
       }
 
       if (!matchedUni) {
-        errors.push(
-          `Row ${rowNum} (${title}): University "${item.universityName || 'unspecified'}" could not be identified.`
-        );
+        outcomes.push({
+          row: rowNum,
+          title,
+          action: 'skip',
+          reason: `University "${item.universityName || 'unspecified'}" not matched.`,
+        });
         continue;
-      }
-
-      // Calculate fees
-      const y1 = item.firstYearFeeMYR !== undefined && item.firstYearFeeMYR !== null ? Number(item.firstYearFeeMYR) : undefined;
-      const y2 = item.secondYearFeeMYR !== undefined && item.secondYearFeeMYR !== null ? Number(item.secondYearFeeMYR) : undefined;
-      const y3 = item.thirdYearFeeMYR !== undefined && item.thirdYearFeeMYR !== null ? Number(item.thirdYearFeeMYR) : undefined;
-      const y4 = item.fourthYearFeeMYR !== undefined && item.fourthYearFeeMYR !== null ? Number(item.fourthYearFeeMYR) : undefined;
-      const yearlyTotal = (y1 || 0) + (y2 || 0) + (y3 || 0) + (y4 || 0);
-      let statedTuition = Number(item.tuitionMYR) || 0;
-
-      // Smart auto-fix: If tuition is 0 or missing, compute from yearly total
-      if (statedTuition === 0 && yearlyTotal > 0) {
-        statedTuition = yearlyTotal;
       }
 
       // Detect if this program already exists:
@@ -200,27 +228,61 @@ export async function POST(request: Request) {
         }
       }
 
-      const canonicalDegree = normalizeDegreeLevel(item.degreeLevel, title);
+      // Degree level: respect the level stated in the row. Only when the row
+      // leaves it blank do we infer it from the title.
+      const rawLevel = (item.degreeLevel || '').trim();
+      const degreeLevel = rawLevel || normalizeDegreeLevel(undefined, title);
+
+      const statedTuition = numOrUndef(item.tuitionMYR);
 
       preparedPrograms.push({
-        item: {
-          ...item,
-          degreeLevel: canonicalDegree,
-          tuitionMYR: statedTuition,
-        },
+        item,
         universityId: matchedUni.id,
         rowNumber: rowNum,
+        title,
         existingProgramId,
+        degreeLevel,
+        degreeLevelProvided: rawLevel !== '',
+        statedTuition,
+      });
+
+      outcomes.push({
+        row: rowNum,
+        title,
+        action: existingProgramId ? 'update' : 'create',
       });
     }
 
-    if (errors.length > 0 && !allowPartial) {
+    const skippedOutcomes = outcomes.filter((o) => o.action === 'skip');
+    const errors = skippedOutcomes.map(
+      (o) => `Row ${o.row} (${o.title}): ${o.reason || 'Skipped.'}`
+    );
+    const createCount = outcomes.filter((o) => o.action === 'create').length;
+    const updateCount = outcomes.filter((o) => o.action === 'update').length;
+
+    // ── Dry-run preview: report exactly what an import would do, write
+    // nothing, and create no audit entries ──
+    if (dryRun) {
+      return NextResponse.json({
+        success: true,
+        dryRun: true,
+        totalCount: programs.length,
+        createCount,
+        updateCount,
+        skipCount: skippedOutcomes.length,
+        rows: outcomes,
+      });
+    }
+
+    // Partial import is the default. Only an explicit allowPartial=false
+    // keeps the old all-or-nothing behaviour.
+    if (skippedOutcomes.length > 0 && !allowPartial) {
       return NextResponse.json(
-        { 
-          error: `Import validation failed with ${errors.length} issue(s). No records were modified. Fix issues or use "Import Valid Only".`,
+        {
+          error: `Import validation failed with ${skippedOutcomes.length} issue(s). No records were modified. Fix issues or allow partial import.`,
           errors,
           validCount: preparedPrograms.length,
-          totalCount: programs.length
+          totalCount: programs.length,
         },
         { status: 400 }
       );
@@ -247,83 +309,143 @@ export async function POST(request: Request) {
         let createdCount = 0;
         let updatedCount = 0;
 
-        for (const { item, universityId, rowNumber, existingProgramId } of batch) {
-          const y1 = item.firstYearFeeMYR ? Number(item.firstYearFeeMYR) : undefined;
-          const y2 = item.secondYearFeeMYR ? Number(item.secondYearFeeMYR) : undefined;
-          const y3 = item.thirdYearFeeMYR ? Number(item.thirdYearFeeMYR) : undefined;
-          const y4 = item.fourthYearFeeMYR ? Number(item.fourthYearFeeMYR) : undefined;
-          let tuition = Number(item.tuitionMYR) || 0;
-          if (tuition === 0 && (y1 || y2 || y3 || y4)) {
-            tuition = (y1 || 0) + (y2 || 0) + (y3 || 0) + (y4 || 0);
-          }
+        for (const prepared of batch) {
+          const { item, universityId, existingProgramId } = prepared;
 
-          const emgs = Number(item.emgsFeeMYR) || 3500;
-          const misc = Number(item.miscFeesMYR) || 6000;
-          const initial = Number(item.totalInitialMYR) || (emgs + misc);
-
-          let parsedYears = 3;
-          if (item.duration) {
-            const match = item.duration.match(/([\d.]+)\s*(?:year|yr)/i);
-            if (match) parsedYears = parseFloat(match[1]);
-          }
-
-          const scheduleList: { semester: string; tuitionMYR: number; miscMYR: number }[] = [];
-          if (y1 && y1 > 0) scheduleList.push({ semester: 'Year 1', tuitionMYR: y1, miscMYR: misc });
-          if (y2 && y2 > 0) scheduleList.push({ semester: 'Year 2', tuitionMYR: y2, miscMYR: 1600 });
-          if (y3 && y3 > 0) scheduleList.push({ semester: 'Year 3', tuitionMYR: y3, miscMYR: 1600 });
-          if (y4 && y4 > 0) scheduleList.push({ semester: 'Year 4', tuitionMYR: y4, miscMYR: 1600 });
+          const y1 = numOrUndef(item.firstYearFeeMYR);
+          const y2 = numOrUndef(item.secondYearFeeMYR);
+          const y3 = numOrUndef(item.thirdYearFeeMYR);
+          const y4 = numOrUndef(item.fourthYearFeeMYR);
+          const anyYearlyProvided = y1 !== undefined || y2 !== undefined || y3 !== undefined || y4 !== undefined;
+          const yearlyProvidedTotal = (y1 || 0) + (y2 || 0) + (y3 || 0) + (y4 || 0);
 
           if (existingProgramId) {
-            await transaction.semesterSchedule.deleteMany({
-              where: { programId: existingProgramId },
-            });
+            // ── UPDATE: only fields actually present in the row are written.
+            // Blank cells leave the stored values untouched — no boilerplate
+            // defaults are ever substituted on update. ──
+            const existing = existingById.get(existingProgramId);
+
+            // Merge yearly fees with stored values so a partial fee update
+            // (and the rebuilt semester schedule) keeps the other years.
+            const mY1 = y1 !== undefined ? y1 : existing?.firstYearFeeMYR ?? undefined;
+            const mY2 = y2 !== undefined ? y2 : existing?.secondYearFeeMYR ?? undefined;
+            const mY3 = y3 !== undefined ? y3 : existing?.thirdYearFeeMYR ?? undefined;
+            const mY4 = y4 !== undefined ? y4 : existing?.fourthYearFeeMYR ?? undefined;
+
+            const data: Record<string, unknown> = {
+              title: prepared.title,
+              universityId,
+            };
+
+            if (prepared.degreeLevelProvided) {
+              data.degreeLevel = prepared.degreeLevel;
+            }
+            if (hasStr(item.faculty)) data.faculty = item.faculty!.trim();
+            if (hasStr(item.duration)) {
+              data.duration = item.duration!.trim();
+              const match = item.duration!.match(/([\d.]+)\s*(?:year|yr)/i);
+              if (match) data.durationYears = parseFloat(match[1]);
+            }
+            if (hasStr(item.intakeMonths)) data.intakeMonths = item.intakeMonths!.trim();
+            if (hasStr(item.scholarship)) data.scholarship = item.scholarship!.trim();
+            if (hasStr(item.academicReq)) data.academicReq = item.academicReq!.trim();
+            if (hasStr(item.englishReq)) data.englishReq = item.englishReq!.trim();
+            if (hasStr(item.pakistanNotes)) data.pakistanNotes = item.pakistanNotes!.trim();
+
+            // Tuition: only when the row states a positive value. (The old
+            // "0 means recompute from yearly fees" auto-fix is create-only
+            // now — on update it could shrink tuition to a partial sum.)
+            if (prepared.statedTuition !== undefined && prepared.statedTuition > 0) {
+              data.tuitionMYR = prepared.statedTuition;
+              data.tuitionUSD = Math.round(prepared.statedTuition / 4.45);
+            }
+
+            if (anyYearlyProvided) {
+              data.firstYearFeeMYR = mY1 || null;
+              data.secondYearFeeMYR = mY2 || null;
+              data.thirdYearFeeMYR = mY3 || null;
+              data.fourthYearFeeMYR = mY4 || null;
+            }
+
+            // Upfront package: recompute the total only when one of its parts
+            // (or an explicit total) is part of this row, merging with the
+            // stored values for the parts the row leaves blank.
+            const emgsProvided = numOrUndef(item.emgsFeeMYR);
+            const miscProvided = numOrUndef(item.miscFeesMYR);
+            const totalProvided = numOrUndef(item.totalInitialMYR);
+            if (emgsProvided !== undefined) data.emgsFeeMYR = emgsProvided;
+            if (miscProvided !== undefined) data.miscFeesMYR = miscProvided;
+            if (totalProvided !== undefined) {
+              data.totalInitialMYR = totalProvided;
+            } else if (emgsProvided !== undefined || miscProvided !== undefined) {
+              const effEmgs = emgsProvided !== undefined ? emgsProvided : existing?.emgsFeeMYR ?? 3500;
+              const effMisc = miscProvided !== undefined ? miscProvided : existing?.miscFeesMYR ?? 6000;
+              data.totalInitialMYR = effEmgs + effMisc;
+            }
 
             await transaction.program.update({
               where: { id: existingProgramId },
-              data: {
-                title: item.title.trim(),
-                universityId,
-                degreeLevel: item.degreeLevel.trim(),
-                faculty: item.faculty || 'General Studies',
-                duration: item.duration || '3 Years (Full-time)',
-                durationYears: parsedYears,
-                intakeMonths: item.intakeMonths || 'January, May, September',
-                scholarship: item.scholarship || 'Standard Pricing',
-                tuitionMYR: tuition,
-                firstYearFeeMYR: y1 || null,
-                secondYearFeeMYR: y2 || null,
-                thirdYearFeeMYR: y3 || null,
-                fourthYearFeeMYR: y4 || null,
-                tuitionUSD: Math.round(tuition / 4.45),
-                emgsFeeMYR: emgs,
-                miscFeesMYR: misc,
-                totalInitialMYR: initial,
-                academicReq: item.academicReq || 'Standard academic entry requirements apply.',
-                englishReq: item.englishReq || 'IELTS 5.5 - 6.0 or English placement certificate.',
-                pakistanNotes: item.pakistanNotes || `Upfront initial package: RM ${initial.toLocaleString()}.`,
-                ...(scheduleList.length > 0
-                  ? {
-                      semesterSchedules: {
-                        create: scheduleList,
-                      },
-                    }
-                  : {}),
-              },
+              data,
             });
+
+            // Rebuild the semester schedule only when yearly fees were part
+            // of this row (same rule as the single-program PUT), using the
+            // merged yearly values so untouched years survive.
+            if (anyYearlyProvided) {
+              await transaction.semesterSchedule.deleteMany({
+                where: { programId: existingProgramId },
+              });
+
+              const effMisc =
+                miscProvided !== undefined ? miscProvided : existing?.miscFeesMYR ?? 6000;
+              const scheduleList: { programId: string; semester: string; tuitionMYR: number; miscMYR: number }[] = [];
+              if (mY1 && mY1 > 0) scheduleList.push({ programId: existingProgramId, semester: 'Year 1', tuitionMYR: mY1, miscMYR: effMisc });
+              if (mY2 && mY2 > 0) scheduleList.push({ programId: existingProgramId, semester: 'Year 2', tuitionMYR: mY2, miscMYR: 1600 });
+              if (mY3 && mY3 > 0) scheduleList.push({ programId: existingProgramId, semester: 'Year 3', tuitionMYR: mY3, miscMYR: 1600 });
+              if (mY4 && mY4 > 0) scheduleList.push({ programId: existingProgramId, semester: 'Year 4', tuitionMYR: mY4, miscMYR: 1600 });
+
+              if (scheduleList.length > 0) {
+                await transaction.semesterSchedule.createMany({ data: scheduleList });
+              }
+            }
+
             updatedCount++;
           } else {
-            const uniqueSlug = `${slugify(item.title)}-${Date.now().toString().slice(-4)}-${rowNumber}`;
+            // ── CREATE: defaults for blank fields are fine here — there is
+            // no stored data to protect. ──
+            let tuition = prepared.statedTuition || 0;
+            if (tuition === 0 && yearlyProvidedTotal > 0) {
+              tuition = yearlyProvidedTotal;
+            }
+
+            const emgs = numOrUndef(item.emgsFeeMYR) ?? 3500;
+            const misc = numOrUndef(item.miscFeesMYR) ?? 6000;
+            const initial = numOrUndef(item.totalInitialMYR) ?? emgs + misc;
+
+            let parsedYears = 3;
+            if (item.duration) {
+              const match = item.duration.match(/([\d.]+)\s*(?:year|yr)/i);
+              if (match) parsedYears = parseFloat(match[1]);
+            }
+
+            const scheduleList: { semester: string; tuitionMYR: number; miscMYR: number }[] = [];
+            if (y1 && y1 > 0) scheduleList.push({ semester: 'Year 1', tuitionMYR: y1, miscMYR: misc });
+            if (y2 && y2 > 0) scheduleList.push({ semester: 'Year 2', tuitionMYR: y2, miscMYR: 1600 });
+            if (y3 && y3 > 0) scheduleList.push({ semester: 'Year 3', tuitionMYR: y3, miscMYR: 1600 });
+            if (y4 && y4 > 0) scheduleList.push({ semester: 'Year 4', tuitionMYR: y4, miscMYR: 1600 });
+
+            const uniqueSlug = `${slugify(prepared.title)}-${Date.now().toString().slice(-4)}-${prepared.rowNumber}`;
             await transaction.program.create({
               data: {
                 slug: uniqueSlug,
-                title: item.title.trim(),
+                title: prepared.title,
                 universityId,
-                degreeLevel: item.degreeLevel.trim(),
-                faculty: item.faculty || 'General Studies',
-                duration: item.duration || '3 Years (Full-time)',
+                degreeLevel: prepared.degreeLevel,
+                faculty: hasStr(item.faculty) ? item.faculty!.trim() : 'General Studies',
+                duration: hasStr(item.duration) ? item.duration!.trim() : '3 Years (Full-time)',
                 durationYears: parsedYears,
-                intakeMonths: item.intakeMonths || 'January, May, September',
-                scholarship: item.scholarship || 'Standard Pricing',
+                intakeMonths: hasStr(item.intakeMonths) ? item.intakeMonths!.trim() : 'January, May, September',
+                scholarship: hasStr(item.scholarship) ? item.scholarship!.trim() : 'Standard Pricing',
                 tuitionMYR: tuition,
                 firstYearFeeMYR: y1 || null,
                 secondYearFeeMYR: y2 || null,
@@ -333,9 +455,11 @@ export async function POST(request: Request) {
                 emgsFeeMYR: emgs,
                 miscFeesMYR: misc,
                 totalInitialMYR: initial,
-                academicReq: item.academicReq || 'Standard academic entry requirements apply.',
-                englishReq: item.englishReq || 'IELTS 5.5 - 6.0 or English placement certificate.',
-                pakistanNotes: item.pakistanNotes || `Upfront initial package: RM ${initial.toLocaleString()}.`,
+                academicReq: hasStr(item.academicReq) ? item.academicReq!.trim() : 'Standard academic entry requirements apply.',
+                englishReq: hasStr(item.englishReq) ? item.englishReq!.trim() : 'IELTS 5.5 - 6.0 or English placement certificate.',
+                pakistanNotes: hasStr(item.pakistanNotes)
+                  ? item.pakistanNotes!.trim()
+                  : `Upfront initial package: RM ${initial.toLocaleString()}.`,
                 ...(scheduleList.length > 0
                   ? {
                       semesterSchedules: {
@@ -370,7 +494,8 @@ export async function POST(request: Request) {
       importedCount: result.createdCount + result.updatedCount,
       createdCount: result.createdCount,
       updatedCount: result.updatedCount,
-      skippedCount: programs.length - (result.createdCount + result.updatedCount),
+      skippedCount: skippedOutcomes.length,
+      skipped: skippedOutcomes.map((o) => ({ row: o.row, title: o.title, reason: o.reason || 'Skipped.' })),
       errors,
     });
   } catch (error: any) {
