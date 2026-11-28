@@ -17,6 +17,7 @@ import {
   Zap
 } from 'lucide-react';
 import { formatMYR } from '@/lib/utils';
+import { ProgramPdfDownload } from '@/components/pdf/ProgramPdfDownload';
 
 interface ProgramItem {
   id: string;
@@ -659,14 +660,21 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
             <p className="text-[11px] text-blue-700">
               Only the fields you fill in will change. Changing EMGS or Misc/Bond also updates each program&apos;s upfront total.
             </p>
-            <button
-              type="button"
-              onClick={handleBulkApply}
-              disabled={isBulkApplying}
-              className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs disabled:opacity-50 active:scale-95 transition-all"
-            >
-              {isBulkApplying ? 'Applying...' : `Apply to ${selectedIds.size} Program${selectedIds.size === 1 ? '' : 's'}`}
-            </button>
+            <div className="flex items-center gap-2">
+              <ProgramPdfDownload
+                selectedIds={Array.from(selectedIds)}
+                triggerClassName="inline-flex items-center gap-1.5 px-4 py-2 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-600 text-xs font-bold rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer"
+                triggerLabel="Download PDF for Student"
+              />
+              <button
+                type="button"
+                onClick={handleBulkApply}
+                disabled={isBulkApplying}
+                className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs disabled:opacity-50 active:scale-95 transition-all"
+              >
+                {isBulkApplying ? 'Applying...' : `Apply to ${selectedIds.size} Program${selectedIds.size === 1 ? '' : 's'}`}
+              </button>
+            </div>
           </div>
         </div>
       )}

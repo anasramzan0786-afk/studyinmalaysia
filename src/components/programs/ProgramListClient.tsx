@@ -32,6 +32,7 @@ import {
   DEFAULT_USD_TO_MYR_RATE
 } from '@/lib/utils';
 import { useCounseling } from '@/components/CounselingContext';
+import { ProgramPdfDownload, PDF_MAX_PROGRAMS } from '@/components/pdf/ProgramPdfDownload';
 
 interface ProgramWithUniversity {
   id: string;
@@ -118,6 +119,22 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
   const deferredSearch = useDeferredValue(search);
   const [currency, setCurrency] = useState<'MYR' | 'PKR' | 'USD'>('MYR');
   const [expandedProgramId, setExpandedProgramId] = useState<string | null>(null);
+
+  // Branded PDF selection (Phase 4): ID-based, so it survives "Show More"
+  // batching and filter changes — it is not tied to the rendered cards.
+  const [pdfSelectedIds, setPdfSelectedIds] = useState<Set<string>>(new Set());
+
+  const togglePdfSelect = (id: string) => {
+    setPdfSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else if (next.size < PDF_MAX_PROGRAMS) {
+        next.add(id);
+      }
+      return next;
+    });
+  };
 
   // Render cards in parts: only the first batch is in the DOM initially
   const CARDS_PER_BATCH = 24;
@@ -604,7 +621,11 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
             return (
               <div
                 key={program.id}
-                className="relative bg-white rounded-3xl border border-slate-200/90 p-6 flex flex-col justify-between shadow-[0_4px_20px_-4px_rgba(11,37,83,0.06)] hover:shadow-[0_22px_45px_-12px_rgba(11,37,83,0.18)] hover:border-[#3A60A1]/60 transition-all duration-300 group hover:-translate-y-2 overflow-hidden"
+                className={`relative bg-white rounded-3xl border p-6 flex flex-col justify-between shadow-[0_4px_20px_-4px_rgba(11,37,83,0.06)] hover:shadow-[0_22px_45px_-12px_rgba(11,37,83,0.18)] transition-all duration-300 group hover:-translate-y-2 overflow-hidden ${
+                  pdfSelectedIds.has(program.id)
+                    ? 'border-[#0B2553] ring-2 ring-[#0B2553]/50'
+                    : 'border-slate-200/90 hover:border-[#3A60A1]/60'
+                }`}
               >
                 {/* Glowing Top Accent Bar on Hover */}
                 <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-emerald-500 via-[#3A60A1] to-[#E8A300] opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -615,10 +636,21 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
                 <div>
                   {/* Top Badges Header */}
                   <div className="flex items-center justify-between gap-2 mb-3.5">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0B2553] bg-gradient-to-r from-blue-50 to-indigo-50/80 px-3 py-1 rounded-full border border-blue-200/70 shadow-2xs">
-                      <GraduationCap className="w-3.5 h-3.5 text-[#3A60A1]" />
-                      <span>{program.degreeLevel}</span>
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={pdfSelectedIds.has(program.id)}
+                        disabled={!pdfSelectedIds.has(program.id) && pdfSelectedIds.size >= PDF_MAX_PROGRAMS}
+                        onChange={() => togglePdfSelect(program.id)}
+                        aria-label={`Select ${program.title} for the student PDF`}
+                        title="Select for student PDF"
+                        className="w-4 h-4 accent-[#0B2553] cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                      />
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#0B2553] bg-gradient-to-r from-blue-50 to-indigo-50/80 px-3 py-1 rounded-full border border-blue-200/70 shadow-2xs">
+                        <GraduationCap className="w-3.5 h-3.5 text-[#3A60A1]" />
+                        <span>{program.degreeLevel}</span>
+                      </span>
+                    </div>
 
                     {program.badgeText ? (
                       <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#9A6700] bg-gradient-to-r from-amber-50 to-amber-100/70 px-2.5 py-1 rounded-full border border-amber-300/80 shadow-2xs">
@@ -819,6 +851,29 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
           <p className="text-xs text-slate-500 mt-2">
             Showing {visiblePrograms.length} of {filteredPrograms.length} programs
           </p>
+        </div>
+      )}
+
+      {/* Sticky PDF selection bar (Phase 4) */}
+      {pdfSelectedIds.size > 0 && (
+        <div className="fixed bottom-4 inset-x-4 sm:inset-x-auto sm:right-6 z-50 flex flex-wrap items-center gap-x-3 gap-y-2 bg-[#0B2553] text-white rounded-2xl shadow-2xl px-4 py-3 border border-white/10">
+          <span className="text-xs font-bold">
+            {pdfSelectedIds.size} program{pdfSelectedIds.size === 1 ? '' : 's'} selected for PDF
+            {pdfSelectedIds.size >= PDF_MAX_PROGRAMS && (
+              <span className="text-amber-300 font-semibold"> (max {PDF_MAX_PROGRAMS})</span>
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={() => setPdfSelectedIds(new Set())}
+            className="text-[11px] font-bold text-slate-300 hover:text-white underline cursor-pointer"
+          >
+            Clear
+          </button>
+          <ProgramPdfDownload
+            selectedIds={Array.from(pdfSelectedIds)}
+            triggerClassName="inline-flex items-center gap-1.5 px-4 py-2 bg-[#E8A300] hover:bg-amber-400 text-[#07172B] text-xs font-extrabold rounded-xl shadow-xs active:scale-95 transition-all cursor-pointer"
+          />
         </div>
       )}
     </div>
