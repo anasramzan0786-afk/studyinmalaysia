@@ -393,11 +393,13 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
         </View>
       </View>
 
-      {program.scholarship && program.scholarship.trim() && (
-        <View style={styles.scholarshipBox}>
-          <Text style={styles.scholarshipText}>Scholarship / Rebate: {truncate(program.scholarship, 220)}</Text>
-        </View>
-      )}
+      {program.scholarship &&
+        program.scholarship.trim() &&
+        !['no', 'none', 'n/a', 'na', '-'].includes(program.scholarship.trim().toLowerCase()) && (
+          <View style={styles.scholarshipBox}>
+            <Text style={styles.scholarshipText}>Scholarship / Rebate: {truncate(program.scholarship, 220)}</Text>
+          </View>
+        )}
     </View>
   );
 }
