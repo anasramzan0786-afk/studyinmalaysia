@@ -84,15 +84,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoBox: {
-    width: 64,
-    height: 64,
+    width: 80,
+    height: 80,
     borderRadius: 10,
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  logoImage: { width: 58, height: 58 },
+  logoImage: { width: 74, height: 74 },
   logoMonogram: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: NAVY },
   headerTitle: { fontSize: 17.5, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
   headerSubtitle: {
@@ -104,6 +104,11 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
   headerTagline: { fontSize: 8.5, color: '#cbd5e1', marginTop: 3 },
+  headerCorner: { alignItems: 'flex-end', marginLeft: 12 },
+  headerCornerLabel: { fontSize: 7, fontFamily: 'Helvetica-Bold', color: GOLD, textTransform: 'uppercase', letterSpacing: 0.5 },
+  headerCornerValue: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: '#ffffff', marginTop: 1, marginBottom: 7, textAlign: 'right' },
+  introLine: { fontSize: 10.5, color: SLATE_900, marginTop: 14, lineHeight: 1.5 },
+  introName: { fontFamily: 'Helvetica-Bold', color: NAVY },
 
   // Meta card
   metaCard: {
@@ -282,7 +287,7 @@ function truncate(text: string, max: number): string {
 
 function ProgramSection({ program, index }: { program: PdfProgram; index: number }) {
   // Fee figures come from the shared portal utils — never recomputed here.
-  // "Total First Year Fees" (first-year tuition) and "Total First Year Budget"
+  // "First Year Fees" (first-year tuition) and "First Year Budget"
   // (tuition + upfront EMGS/Admin/Bond package) are different figures by design.
   const firstYearFees = getFirstYearTuition(program);
   const totalBudget = getTotalFirstYearBudget(program);
@@ -297,13 +302,11 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
     { label: 'Tuition — Year 4', value: program.fourthYearFeeMYR },
   ].filter((row) => row.value && row.value > 0);
 
-  const schedules = program.semesterSchedules ?? [];
   const location = program.university.location || program.university.city || '';
 
   const metaParts = [
     program.degreeLevel,
     program.duration ? `Duration: ${program.duration}` : null,
-    program.intakeMonths ? `Intakes: ${program.intakeMonths}` : null,
     program.faculty ? program.faculty : null,
   ].filter(Boolean) as string[];
 
@@ -354,7 +357,7 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
 
           <View style={styles.totalFeesRow}>
             <View>
-              <Text style={styles.totalFeesLabel}>Total First Year Fees</Text>
+              <Text style={styles.totalFeesLabel}>First Year Fees</Text>
               <Text style={styles.totalFeesCaption}>First-year tuition fees</Text>
             </View>
             <Text style={styles.totalFeesValue}>{formatMYR(firstYearFees)}</Text>
@@ -362,7 +365,7 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
 
           <View style={styles.totalBudgetRow}>
             <View>
-              <Text style={styles.totalBudgetLabel}>Total First Year Budget</Text>
+              <Text style={styles.totalBudgetLabel}>First Year Budget</Text>
               <Text style={styles.totalBudgetCaption}>First-year tuition + upfront package (EMGS, admin &amp; bond)</Text>
             </View>
             <View>
@@ -373,55 +376,9 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
         </View>
       </View>
 
-      {schedules.length > 0 && (
-        <View>
-          <Text style={styles.scheduleHeading}>Semester Fee Schedule</Text>
-          <View style={styles.scheduleHeaderRow}>
-            <Text style={[styles.scheduleColSemester, styles.scheduleColHead]}>Semester</Text>
-            <Text style={[styles.scheduleColMoney, styles.scheduleColHead]}>Tuition</Text>
-            <Text style={[styles.scheduleColMoney, styles.scheduleColHead]}>Misc</Text>
-            <Text style={[styles.scheduleColMoney, styles.scheduleColHead]}>Total</Text>
-          </View>
-          {schedules.map((s, i) => (
-            <View key={`${s.semester}-${i}`} style={styles.scheduleRow}>
-              <Text style={styles.scheduleColSemester}>{s.semester}</Text>
-              <Text style={styles.scheduleColMoney}>{formatMYR(s.tuitionMYR)}</Text>
-              <Text style={styles.scheduleColMoney}>{formatMYR(s.miscMYR)}</Text>
-              <Text style={[styles.scheduleColMoney, { fontFamily: 'Helvetica-Bold' }]}>
-                {formatMYR(s.tuitionMYR + s.miscMYR)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      )}
-
       {program.scholarship && program.scholarship.trim() && (
         <View style={styles.scholarshipBox}>
           <Text style={styles.scholarshipText}>Scholarship / Rebate: {truncate(program.scholarship, 220)}</Text>
-        </View>
-      )}
-
-      {(program.academicReq || program.englishReq || program.minGpa) && (
-        <View>
-          <Text style={styles.reqHeading}>Entry Requirements</Text>
-          {program.academicReq && (
-            <Text style={styles.reqText}>
-              <Text style={styles.reqLabel}>Academic: </Text>
-              {truncate(program.academicReq, 420)}
-            </Text>
-          )}
-          {program.englishReq && (
-            <Text style={styles.reqText}>
-              <Text style={styles.reqLabel}>English: </Text>
-              {truncate(program.englishReq, 300)}
-            </Text>
-          )}
-          {program.minGpa && (
-            <Text style={styles.reqText}>
-              <Text style={styles.reqLabel}>Minimum GPA: </Text>
-              {truncate(program.minGpa, 120)}
-            </Text>
-          )}
         </View>
       )}
     </View>
@@ -457,33 +414,20 @@ export function ProgramPdfDocument({
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>{APP_CONFIG.companyName}</Text>
             <Text style={styles.headerSubtitle}>Study in Malaysia — Program Options</Text>
-            <Text style={styles.headerTagline}>
-              Verified programs and fees, prepared from the Meezab admissions portal.
-            </Text>
+          </View>
+          <View style={styles.headerCorner}>
+            <Text style={styles.headerCornerLabel}>Prepared by</Text>
+            <Text style={styles.headerCornerValue}>{counselorName}</Text>
+            <Text style={styles.headerCornerLabel}>Date</Text>
+            <Text style={[styles.headerCornerValue, { marginBottom: 0 }]}>{generatedOn}</Text>
           </View>
         </View>
 
-        {/* Meta card */}
-        <View style={styles.metaCard}>
-          {studentName ? (
-            <View style={styles.metaItem}>
-              <Text style={styles.metaLabel}>Prepared for</Text>
-              <Text style={styles.metaValue}>{studentName}</Text>
-            </View>
-          ) : null}
-          <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>Prepared by</Text>
-            <Text style={styles.metaValue}>{counselorName}</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>Date</Text>
-            <Text style={styles.metaValue}>{generatedOn}</Text>
-          </View>
-          <View style={styles.metaItem}>
-            <Text style={styles.metaLabel}>Programs</Text>
-            <Text style={styles.metaValue}>{programs.length}</Text>
-          </View>
-        </View>
+        {/* Greeting */}
+        <Text style={styles.introLine}>
+          <Text style={styles.introName}>Dear {studentName?.trim() ? studentName.trim() : 'Student'},</Text>
+          {'  '}these are options based on your profile.
+        </Text>
 
         {programs.map((program, i) => (
           <ProgramSection key={program.id} program={program} index={i} />
