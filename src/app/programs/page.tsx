@@ -6,7 +6,7 @@ import { GraduationCap } from 'lucide-react';
 export const metadata = {
   title: 'Explore Accredited Degrees in Malaysia | Study Malaysia Portal',
   description:
-    'Search and compare over 1,200 accredited Bachelor, Master, PhD and Diploma degrees across top Malaysian universities with transparent tuition fees and EMGS packages.',
+    'Search and compare accredited Bachelor, Master, PhD and Diploma degrees across top Malaysian universities with transparent tuition fees and EMGS packages.',
 };
 
 export const revalidate = 60; // 60s cache

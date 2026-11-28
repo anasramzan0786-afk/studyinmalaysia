@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 
 const LOADING_STEPS = [
   'Connecting to EMGS Visa Network...',
-  'Loading 1,200+ Accredited Degree Pathways...',
+  'Loading Accredited Degree Pathways...',
   'Synchronizing University Registrars...',
   'Preparing Your Academic Portal...',
   'Welcome to Meezab Portal',

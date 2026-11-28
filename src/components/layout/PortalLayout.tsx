@@ -35,6 +35,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
   const { openModal } = useCounseling();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [user, setUser] = useState<{ username: string; role: 'COUNSELOR' | 'ADMIN' } | null>(null);
+  const [programCount, setProgramCount] = useState<number | null>(null);
 
   useEffect(() => {
     fetch('/api/auth/me')
@@ -46,6 +47,20 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
       })
       .catch(() => {});
   }, [pathname]);
+
+  // True live catalog size for the "Explore Degrees" badge — fetched once
+  // from the tiny count endpoint; the badge renders only when the real
+  // number is known (never a hard-coded claim).
+  useEffect(() => {
+    fetch('/api/programs/count')
+      .then((res) => res.json())
+      .then((data) => {
+        if (typeof data?.count === 'number' && data.count > 0) {
+          setProgramCount(data.count);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const handleLogout = async () => {
     try {
@@ -71,7 +86,12 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
 
   const navLinks = [
     { href: '/', label: 'Dashboard', icon: LayoutDashboard, exact: true },
-    { href: '/programs', label: 'Explore Degrees', icon: GraduationCap, badge: '1,200+' },
+    {
+      href: '/programs',
+      label: 'Explore Degrees',
+      icon: GraduationCap,
+      ...(programCount ? { badge: `${programCount}+` } : {}),
+    },
     { href: '/universities', label: 'Top Universities', icon: Building2 },
     { href: '/calculator', label: 'EMGS Calculator', icon: Calculator },
   ];

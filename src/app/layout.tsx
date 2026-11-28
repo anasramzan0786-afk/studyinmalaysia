@@ -61,7 +61,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Study In Malaysia By Meezab | Meezab Future Consulting',
     description:
-      'Official admissions and EMGS fee portal by Meezab Future Consulting. Explore 1,200+ accredited Malaysian university courses with verified upfront visa packages.',
+      'Official admissions and EMGS fee portal by Meezab Future Consulting. Explore accredited Malaysian university courses with verified upfront visa packages.',
     url: siteUrl,
     siteName: 'Study In Malaysia By Meezab',
     locale: 'en_PK',
@@ -79,7 +79,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: 'Study In Malaysia By Meezab | Meezab Future Consulting',
     description:
-      'Compare 1,200+ accredited Malaysian degrees and calculate official upfront EMGS visa fees with zero consultant markup.',
+      'Compare accredited Malaysian degrees and calculate official upfront EMGS visa fees with zero consultant markup.',
     images: ['https://images.unsplash.com/photo-1596422846543-75c6fc197f07?w=1200&q=85'],
   },
   robots: {
