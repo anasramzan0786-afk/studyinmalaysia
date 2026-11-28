@@ -109,6 +109,10 @@ export function AdminUniversitiesClient({
   const [notification, setNotification] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
 
+  // "Apply fees to all programs" flow (edit modal, Section 3)
+  const [applyFeesStep, setApplyFeesStep] = useState<'idle' | 'confirm' | 'applying' | 'done'>('idle');
+  const [applyFeesCount, setApplyFeesCount] = useState<number | null>(null);
+
   // Auto-open modal if ?add=true in query param
   useEffect(() => {
     if (searchParams.get('add') === 'true') {
@@ -124,6 +128,8 @@ export function AdminUniversitiesClient({
   const handleOpenAddModal = () => {
     setEditingUni(null);
     setFormError(null);
+    setApplyFeesStep('idle');
+    setApplyFeesCount(null);
     setName('');
     setShortName('');
     setType('Private Premier');
@@ -151,6 +157,8 @@ export function AdminUniversitiesClient({
   const handleOpenEditModal = (uni: UniversityWithCount) => {
     setEditingUni(uni);
     setFormError(null);
+    setApplyFeesStep('idle');
+    setApplyFeesCount(null);
     setName(uni.name);
     setShortName(uni.shortName);
     setType(uni.type);
@@ -183,6 +191,30 @@ export function AdminUniversitiesClient({
     setHighlights(hlStr);
     setFeatured(Boolean(uni.featured));
     setIsModalOpen(true);
+  };
+
+  const handleApplyFeesToPrograms = async () => {
+    if (!editingUni) return;
+    setApplyFeesStep('applying');
+    try {
+      const res = await fetch('/api/universities/apply-fees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ universityId: editingUni.id }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setApplyFeesCount(data.updatedCount);
+        setApplyFeesStep('done');
+        showNotification(`Fees applied to ${data.updatedCount} programs of "${editingUni.name}".`);
+      } else {
+        setApplyFeesStep('idle');
+        alert(data.error || 'Failed to apply fees to programs');
+      }
+    } catch {
+      setApplyFeesStep('idle');
+      alert('Failed to apply fees to programs due to network error.');
+    }
   };
 
   const handleDelete = async (id: string, uniName: string) => {
@@ -723,6 +755,72 @@ export function AdminUniversitiesClient({
                     <span className="text-[10px] text-slate-400">University initial admin package: RM 5,000 - RM 8,000</span>
                   </div>
                 </div>
+
+                {/* Apply this university's fees to all of its programs */}
+                {editingUni && (
+                  <div className="bg-blue-50/70 p-4 rounded-xl border border-blue-200/60 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div>
+                        <span className="font-extrabold text-blue-950 block text-xs">
+                          Apply fees to all programs
+                        </span>
+                        <span className="text-[11px] text-blue-800/80">
+                          Copies this university&apos;s saved EMGS, Misc/Bond and upfront total onto
+                          every one of its programs in one action — no need to edit each program.
+                          If you changed the fees above, save the university first.
+                        </span>
+                      </div>
+                      {applyFeesStep === 'idle' && (
+                        <button
+                          type="button"
+                          onClick={() => setApplyFeesStep('confirm')}
+                          className="shrink-0 px-4 py-2 bg-[#0B2553] text-white text-xs font-bold rounded-xl hover:bg-[#3A60A1] transition-colors cursor-pointer"
+                        >
+                          Apply Fees to All Programs
+                        </button>
+                      )}
+                    </div>
+
+                    {applyFeesStep === 'confirm' && (
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 bg-white border border-amber-300 rounded-lg px-3 py-2.5">
+                        <span className="text-[11px] font-semibold text-amber-800 flex-1">
+                          This will overwrite the EMGS, Misc/Bond and upfront total on{' '}
+                          <strong>{editingUni._count.programs} programs</strong> of {editingUni.name}{' '}
+                          with this university&apos;s saved fee values. Continue?
+                        </span>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <button
+                            type="button"
+                            onClick={handleApplyFeesToPrograms}
+                            className="px-3.5 py-1.5 bg-amber-600 text-white text-xs font-bold rounded-lg hover:bg-amber-700 transition-colors cursor-pointer"
+                          >
+                            Yes, Apply to {editingUni._count.programs} Programs
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setApplyFeesStep('idle')}
+                            className="px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {applyFeesStep === 'applying' && (
+                      <p className="text-[11px] font-semibold text-blue-800">
+                        Applying fees to programs…
+                      </p>
+                    )}
+
+                    {applyFeesStep === 'done' && (
+                      <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <span>Done — fees applied to {applyFeesCount} programs.</span>
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Section 4: Tuition & Living Estimates */}
