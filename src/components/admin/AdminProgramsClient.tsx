@@ -2,14 +2,15 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import Link from 'next/link';
-import { 
-  Plus, 
-  Search, 
-  Trash2, 
-  Edit3, 
-  Building2, 
-  X, 
-  CheckCircle2, 
+import {
+  Plus,
+  Search,
+  Trash2,
+  Edit3,
+  Copy,
+  Building2,
+  X,
+  CheckCircle2,
   AlertCircle,
   ExternalLink,
   ChevronRight,
@@ -75,6 +76,18 @@ function parseTuitionHint(str: string | null | undefined, fallback: number): num
   return Math.min(...nums) * (str.toLowerCase().includes('k') ? 1000 : 1);
 }
 
+// Labelled section wrapper for the add/edit program form
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="space-y-3">
+      <h4 className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1.5">
+        {title}
+      </h4>
+      {children}
+    </div>
+  );
+}
+
 // Helper: suggested duration based on degree level
 function suggestDuration(level: string): string {
   const l = level.toLowerCase();
@@ -113,6 +126,14 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Bulk selection & bulk edit state
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [bulkEmgs, setBulkEmgs] = useState('');
+  const [bulkMisc, setBulkMisc] = useState('');
+  const [bulkIntakes, setBulkIntakes] = useState('');
+  const [bulkScholarship, setBulkScholarship] = useState('');
+  const [isBulkApplying, setIsBulkApplying] = useState(false);
 
   // Smart auto-fill: apply university-level defaults to the add-program form
   const applyUniversityDefaults = useCallback((uniId: string, currentDegreeLevel: string) => {
@@ -248,6 +269,122 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
     setIsModalOpen(true);
   };
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleSelectPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allOnPageSelected = pagedPrograms.every((p) => next.has(p.id));
+      if (allOnPageSelected) {
+        pagedPrograms.forEach((p) => next.delete(p.id));
+      } else {
+        pagedPrograms.forEach((p) => next.add(p.id));
+      }
+      return next;
+    });
+  };
+
+  const selectAllFiltered = () => {
+    setSelectedIds(new Set(filtered.map((p) => p.id)));
+  };
+
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+    setBulkEmgs('');
+    setBulkMisc('');
+    setBulkIntakes('');
+    setBulkScholarship('');
+  };
+
+  const handleBulkApply = async () => {
+    const payload: Record<string, unknown> = { ids: Array.from(selectedIds) };
+    if (bulkEmgs.trim() !== '') payload.emgsFeeMYR = Number(bulkEmgs);
+    if (bulkMisc.trim() !== '') payload.miscFeesMYR = Number(bulkMisc);
+    if (bulkIntakes.trim() !== '') payload.intakeMonths = bulkIntakes.trim();
+    if (bulkScholarship.trim() !== '') payload.scholarship = bulkScholarship.trim();
+
+    if (Object.keys(payload).length === 1) {
+      alert('Fill at least one bulk-edit field (EMGS fee, Misc/Bond fee, Intakes or Scholarship) first.');
+      return;
+    }
+
+    if (
+      !confirm(
+        `Apply these changes to ${selectedIds.size} selected program${selectedIds.size === 1 ? '' : 's'}? Fields left blank keep their existing values.`
+      )
+    ) {
+      return;
+    }
+
+    setIsBulkApplying(true);
+    try {
+      const res = await fetch('/api/programs/bulk-update', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Bulk update failed');
+        return;
+      }
+
+      // Mirror the server-side change locally (same total recompute rule)
+      const hasEmgs = bulkEmgs.trim() !== '';
+      const hasMisc = bulkMisc.trim() !== '';
+      setPrograms((prev) =>
+        prev.map((p) => {
+          if (!selectedIds.has(p.id)) return p;
+          const next = { ...p };
+          if (hasEmgs) next.emgsFeeMYR = Number(bulkEmgs);
+          if (hasMisc) next.miscFeesMYR = Number(bulkMisc);
+          if (hasEmgs || hasMisc) {
+            const e = hasEmgs ? Number(bulkEmgs) : p.emgsFeeMYR ?? 3500;
+            const m = hasMisc ? Number(bulkMisc) : p.miscFeesMYR ?? 6000;
+            next.totalInitialMYR = e + m;
+          }
+          if (bulkIntakes.trim() !== '') next.intakeMonths = bulkIntakes.trim();
+          if (bulkScholarship.trim() !== '') next.scholarship = bulkScholarship.trim();
+          return next;
+        })
+      );
+
+      showNotification(`Bulk updated ${data.updatedCount} program${data.updatedCount === 1 ? '' : 's'} successfully.`);
+      clearSelection();
+    } catch (err) {
+      alert('Bulk update failed');
+    } finally {
+      setIsBulkApplying(false);
+    }
+  };
+
+  const handleDuplicate = async (prog: ProgramItem) => {
+    try {
+      const res = await fetch('/api/programs/duplicate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: prog.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to duplicate program');
+        return;
+      }
+      setPrograms((prev) => [data.program, ...prev]);
+      setPage(1);
+      showNotification(`Duplicated "${prog.title}" as "${data.program.title}". Edit the copy to adjust its details.`);
+    } catch (err) {
+      alert('Failed to duplicate program');
+    }
+  };
+
   const handleDelete = async (id: string, programTitle: string) => {
     if (!confirm(`Are you sure you want to delete "${programTitle}"?`)) return;
 
@@ -258,6 +395,11 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
       });
       if (res.ok) {
         setPrograms((prev) => prev.filter((p) => p.id !== id));
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
         showNotification(`Deleted "${programTitle}" successfully.`);
       } else {
         const data = await res.json().catch(() => ({}));
@@ -441,12 +583,109 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
         </div>
       </div>
 
+      {/* Bulk Edit Bar */}
+      {selectedIds.size > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-4 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-blue-900">
+              {selectedIds.size} program{selectedIds.size === 1 ? '' : 's'} selected for bulk edit
+            </span>
+            <div className="flex items-center gap-2">
+              {selectedIds.size < filtered.length && (
+                <button
+                  type="button"
+                  onClick={selectAllFiltered}
+                  className="text-[11px] font-bold text-blue-700 hover:text-blue-900 underline"
+                >
+                  Select all {filtered.length} filtered
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={clearSelection}
+                className="text-[11px] font-bold text-slate-500 hover:text-slate-800 underline"
+              >
+                Clear selection
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-blue-900 mb-1">EMGS Fee (MYR)</label>
+              <input
+                type="number"
+                min="0"
+                value={bulkEmgs}
+                onChange={(e) => setBulkEmgs(e.target.value)}
+                placeholder="Leave blank = unchanged"
+                className="w-full text-xs border border-blue-200 bg-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-blue-900 mb-1">Misc / Bond Fee (MYR)</label>
+              <input
+                type="number"
+                min="0"
+                value={bulkMisc}
+                onChange={(e) => setBulkMisc(e.target.value)}
+                placeholder="Leave blank = unchanged"
+                className="w-full text-xs border border-blue-200 bg-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-blue-900 mb-1">Intake Months</label>
+              <input
+                type="text"
+                value={bulkIntakes}
+                onChange={(e) => setBulkIntakes(e.target.value)}
+                placeholder="Leave blank = unchanged"
+                className="w-full text-xs border border-blue-200 bg-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-blue-900 mb-1">Scholarship</label>
+              <input
+                type="text"
+                value={bulkScholarship}
+                onChange={(e) => setBulkScholarship(e.target.value)}
+                placeholder="Leave blank = unchanged"
+                className="w-full text-xs border border-blue-200 bg-white rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[11px] text-blue-700">
+              Only the fields you fill in will change. Changing EMGS or Misc/Bond also updates each program&apos;s upfront total.
+            </p>
+            <button
+              type="button"
+              onClick={handleBulkApply}
+              disabled={isBulkApplying}
+              className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs disabled:opacity-50 active:scale-95 transition-all"
+            >
+              {isBulkApplying ? 'Applying...' : `Apply to ${selectedIds.size} Program${selectedIds.size === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Programs Table */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
               <tr>
+                <th className="py-3 px-4 w-10">
+                  <input
+                    type="checkbox"
+                    checked={pagedPrograms.length > 0 && pagedPrograms.every((p) => selectedIds.has(p.id))}
+                    onChange={toggleSelectPage}
+                    aria-label="Select all programs on this page"
+                    className="w-3.5 h-3.5 accent-blue-700 cursor-pointer"
+                  />
+                </th>
                 <th className="py-3 px-4">Program Title</th>
                 <th className="py-3 px-4">University</th>
                 <th className="py-3 px-4">Level</th>
@@ -458,13 +697,22 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400">
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
                     No programs match your search query.
                   </td>
                 </tr>
               ) : (
                 pagedPrograms.map((prog) => (
                   <tr key={prog.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="py-3.5 px-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(prog.id)}
+                        onChange={() => toggleSelect(prog.id)}
+                        aria-label={`Select ${prog.title} for bulk edit`}
+                        className="w-3.5 h-3.5 accent-blue-700 cursor-pointer"
+                      />
+                    </td>
                     <td className="py-3.5 px-4 font-semibold text-slate-900 max-w-xs truncate">
                       <Link
                         href={`/programs/${prog.slug}`}
@@ -496,6 +744,13 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                         title="Edit Course"
                       >
                         <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDuplicate(prog)}
+                        className="p-1.5 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors"
+                        title="Duplicate Course"
+                      >
+                        <Copy className="w-4 h-4" />
                       </button>
                       <button
                         onClick={() => handleDelete(prog.id, prog.title)}
@@ -572,6 +827,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                 </div>
               )}
 
+              <FormSection title="Basics">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Program Title *
@@ -602,7 +858,8 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                   >
                     {universities.map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.shortName || u.name}
+                        {u.name}
+                        {u.shortName ? ` (${u.shortName})` : ''}
                       </option>
                     ))}
                   </select>
@@ -638,6 +895,32 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Duration</label>
+                  <input
+                    type="text"
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value)}
+                    placeholder="e.g. 3 Years"
+                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Intake Months</label>
+                  <input
+                    type="text"
+                    value={intakeMonths}
+                    onChange={(e) => setIntakeMonths(e.target.value)}
+                    placeholder="e.g. January, May, September"
+                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+              </FormSection>
+
+              <FormSection title="Fees">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -676,7 +959,9 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                   />
                 </div>
               </div>
+              </FormSection>
 
+              <FormSection title="Yearly Fees">
               {/* Yearly Tuition Breakdown */}
               <div className="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-2">
                 <div className="flex items-center justify-between">
@@ -740,31 +1025,9 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                   </div>
                 </div>
               </div>
+              </FormSection>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Duration</label>
-                  <input
-                    type="text"
-                    value={duration}
-                    onChange={(e) => setDuration(e.target.value)}
-                    placeholder="e.g. 3 Years"
-                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Intake Months</label>
-                  <input
-                    type="text"
-                    value={intakeMonths}
-                    onChange={(e) => setIntakeMonths(e.target.value)}
-                    placeholder="e.g. January, May, September"
-                    className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
+              <FormSection title="Requirements">
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Academic Requirements (FSc / A-Levels criteria)
@@ -790,6 +1053,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                   className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
                 />
               </div>
+              </FormSection>
 
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
                 <button
