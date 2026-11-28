@@ -112,6 +112,7 @@ export async function POST(request: Request) {
         englishReq: validated.englishReq || null,
         minGpa: validated.minGpa || null,
         documentsReq: validated.documentsReq ? JSON.stringify(validated.documentsReq) : null,
+        featured: validated.featured ?? false,
         ...(validated.firstYearFeeMYR
           ? {
               semesterSchedules: {
@@ -184,6 +185,9 @@ export async function PUT(request: Request) {
         academicReq: data.academicReq,
         englishReq: data.englishReq,
         description: data.description,
+        // Only touch the flag when the caller actually sent it, so partial
+        // updates (e.g. the tracker-style PATCH flows) never clear it.
+        ...(data.featured !== undefined && { featured: Boolean(data.featured) }),
       },
       include: { university: true },
     });

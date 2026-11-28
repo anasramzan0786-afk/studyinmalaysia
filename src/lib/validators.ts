@@ -56,6 +56,7 @@ export const ProgramSchema = z.object({
   englishReq: z.string().optional().nullable(),
   minGpa: z.string().optional().nullable(),
   documentsReq: z.array(z.string()).optional().nullable(),
+  featured: z.boolean().optional(),
 }).superRefine((program, context) => {
   const yearlyTotal =
     (program.firstYearFeeMYR || 0) +

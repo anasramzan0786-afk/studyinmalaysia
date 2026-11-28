@@ -38,6 +38,7 @@ interface ProgramItem {
   scholarship: string | null;
   academicReq: string | null;
   englishReq: string | null;
+  featured?: boolean;
   universityId: string;
   university: {
     id: string;
@@ -124,6 +125,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
   const [scholarship, setScholarship] = useState('');
   const [academicReq, setAcademicReq] = useState('');
   const [englishReq, setEnglishReq] = useState('');
+  const [featured, setFeatured] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [notification, setNotification] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -242,6 +244,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
     setScholarship('');
     setAcademicReq('');
     setEnglishReq('');
+    setFeatured(false);
     setIsModalOpen(true);
     // Apply university defaults after state is set
     setTimeout(() => applyUniversityDefaults(defaultUniId, defaultDegreeLevel), 0);
@@ -266,6 +269,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
     setScholarship(prog.scholarship || '');
     setAcademicReq(prog.academicReq || '');
     setEnglishReq(prog.englishReq || '');
+    setFeatured(Boolean(prog.featured));
     setAutoFilledFields([]); // No auto-fill when editing
     setIsModalOpen(true);
   };
@@ -453,6 +457,7 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
       scholarship: scholarship || undefined,
       academicReq: academicReq || undefined,
       englishReq: englishReq || undefined,
+      featured,
     };
 
     try {
@@ -925,6 +930,19 @@ export function AdminProgramsClient({ initialPrograms, universities }: AdminProg
                     className="w-full text-xs border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-hidden"
                   />
                 </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="programFeaturedCheckbox"
+                  checked={featured}
+                  onChange={(e) => setFeatured(e.target.checked)}
+                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 border-slate-300"
+                />
+                <label htmlFor="programFeaturedCheckbox" className="text-xs font-bold text-slate-700 cursor-pointer">
+                  Feature in &quot;Popular Degree Programs&quot; on the homepage
+                </label>
               </div>
               </FormSection>
 

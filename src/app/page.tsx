@@ -126,7 +126,7 @@ export default async function HomePage() {
             Study In Malaysia By Meezab
           </h1>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed font-normal">
-            Official admissions directory for Malaysian universities. Explore 1,200+ accredited degrees with authentic EMGS fee breakdowns and zero consultant markup.
+            Official admissions directory for Malaysian universities. Explore {totalProgramsCount > 0 ? `${totalProgramsCount}+ ` : ''}accredited degrees with authentic EMGS fee breakdowns and zero consultant markup.
           </p>
         </div>
 
@@ -245,7 +245,7 @@ export default async function HomePage() {
             </span>
           </div>
           <div className="text-2xl sm:text-3xl font-black text-[#0B2553] font-heading">
-            {totalProgramsCount > 0 ? `${totalProgramsCount}+` : '1,200+'}
+            {totalProgramsCount > 0 ? `${totalProgramsCount}+` : '—'}
           </div>
           <p className="text-xs font-bold text-slate-700 mt-1">Accredited Degrees</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Bachelor, Master &amp; PhD</p>
@@ -265,7 +265,7 @@ export default async function HomePage() {
             </span>
           </div>
           <div className="text-2xl sm:text-3xl font-black text-[#0B2553] font-heading">
-            {totalUniCount > 0 ? `${totalUniCount}` : '24+'}
+            {totalUniCount > 0 ? `${totalUniCount}` : '—'}
           </div>
           <p className="text-xs font-bold text-slate-700 mt-1">Partner Institutions</p>
           <p className="text-[11px] text-slate-500 mt-0.5">Top QS Rated Campuses</p>
@@ -387,7 +387,7 @@ export default async function HomePage() {
             <h2 className="text-lg font-extrabold text-[#0B2553] font-heading">
               Popular Study Disciplines
             </h2>
-            <p className="text-xs text-slate-500">Quickly filter 1,200+ accredited degrees by field</p>
+            <p className="text-xs text-slate-500">Quickly filter {totalProgramsCount > 0 ? `${totalProgramsCount}+ ` : ''}accredited degrees by field</p>
           </div>
           <Link href="/programs" className="text-xs font-bold text-[#0B2553] hover:text-[#BA2E34] flex items-center gap-1">
             <span>View All Programs</span>
@@ -410,7 +410,9 @@ export default async function HomePage() {
         </div>
       </div>
 
-      {/* 6. FEATURED UNIVERSITIES SHOWCASE */}
+      {/* 6. FEATURED UNIVERSITIES SHOWCASE — hidden entirely until at
+          least one university is flagged Featured (no empty shell) */}
+      {featuredUniversities.length > 0 && (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -477,8 +479,11 @@ export default async function HomePage() {
           ))}
         </div>
       </div>
+      )}
 
-      {/* 7. POPULAR ACCREDITED PROGRAMS PREVIEW */}
+      {/* 7. POPULAR ACCREDITED PROGRAMS PREVIEW — hidden entirely until
+          at least one program is flagged Featured (no empty shell) */}
+      {popularPrograms.length > 0 && (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
@@ -557,6 +562,7 @@ export default async function HomePage() {
           ))}
         </div>
       </div>
+      )}
 
       {/* 8. SIMPLE & TRANSPARENT ROADMAP */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 space-y-6">
