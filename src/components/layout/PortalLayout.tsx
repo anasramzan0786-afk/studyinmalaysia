@@ -122,11 +122,11 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
         {/* Brand Header */}
         <div className="p-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/20 bg-white p-1 shrink-0 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl overflow-hidden border border-white/20 shrink-0">
               <img
                 src="/meezab-square-logo.jpg"
                 alt="Meezab"
-                className="w-full h-full object-contain"
+                className="w-full h-full object-cover"
               />
             </div>
             <div className="flex flex-col">
@@ -296,8 +296,8 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
       >
         <div className="p-4 border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/20 bg-white p-1">
-              <img src="/meezab-square-logo.jpg" alt="Meezab" className="w-full h-full object-contain" />
+            <div className="w-9 h-9 rounded-xl overflow-hidden border border-white/20">
+              <img src="/meezab-square-logo.jpg" alt="Meezab" className="w-full h-full object-cover" />
             </div>
             <div>
               <span className="text-white font-extrabold text-sm font-heading block leading-tight">Study In Malaysia</span>
