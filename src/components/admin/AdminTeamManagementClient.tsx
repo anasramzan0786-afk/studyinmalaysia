@@ -85,6 +85,8 @@ interface StudentCaseItem {
   city: string | null;
   counselorId: string | null;
   counselorName: string | null;
+  // Linked User account (Team Accounts), included by the page/API when counselorId is set
+  counselor?: { id: string; name: string; email: string | null } | null;
   branch: string;
   targetUniversity: string;
   targetProgram: string;
@@ -132,6 +134,18 @@ interface Props {
   initialReferrals: ReferralItem[];
   initialPanelUnis: DirectPanelUniItem[];
 }
+
+// ── Single counting definition (Phase 3) ─────────────────────────────────────
+// Header KPIs and Counselor Performance MUST both use these helpers so their
+// numbers always reconcile: a case is "closed" purely by its stage —
+// PROCESS_COMPLETED or DROPPED_REJECTED — and "in process" at every other
+// stage. The bookingDone flag is deliberately NOT used for counting: it
+// defaults to true and is a separate "deal closed" marker, not a stage.
+const CLOSED_CASE_STAGES: ReadonlySet<string> = new Set(['PROCESS_COMPLETED', 'DROPPED_REJECTED']);
+const isCaseClosed = (c: { status: string }) => CLOSED_CASE_STAGES.has(c.status);
+const isCaseInProcess = (c: { status: string }) => !isCaseClosed(c);
+const hasReachedMalaysia = (c: { status: string; reachedMalaysia?: boolean }) =>
+  c.status === 'PROCESS_COMPLETED' || c.reachedMalaysia === true;
 
 export function AdminTeamManagementClient({
   initialCases,
@@ -283,14 +297,14 @@ export function AdminTeamManagementClient({
   // KPI Calculations
   const stats = useMemo(() => {
     const total = cases.length;
-    // Cases currently under process (active applications)
-    const inProcess = cases.filter((c) => c.status !== 'PROCESS_COMPLETED' && c.status !== 'DROPPED_REJECTED').length;
-    
-    // Cases Closed (Bookings Done / Process Started by Counselor)
-    const casesClosed = cases.filter((c) => c.bookingDone !== false).length;
+    // Cases currently under process (active applications) — single definition, see helpers above
+    const inProcess = cases.filter(isCaseInProcess).length;
+
+    // Cases Closed — purely by stage (PROCESS_COMPLETED / DROPPED_REJECTED), NOT the bookingDone flag
+    const casesClosed = cases.filter(isCaseClosed).length;
 
     // Process Completed (Reached Malaysia)
-    const reachedMalaysia = cases.filter((c) => c.status === 'PROCESS_COMPLETED' || c.reachedMalaysia === true).length;
+    const reachedMalaysia = cases.filter(hasReachedMalaysia).length;
 
     const emgsPending = cases.filter((c) => c.status === 'EMGS_PENDING' || (!c.emgsPaid && c.status !== 'PROCESS_COMPLETED' && c.status !== 'DROPPED_REJECTED')).length;
     const emgsPaid = cases.filter((c) => c.emgsPaid).length;
@@ -346,6 +360,7 @@ export function AdminTeamManagementClient({
       phone: string;
       branch: string;
       totalBookings: number;
+      closedCases: number;
       underProcess: number;
       reachedMalaysia: number;
       emgsCount: number;
@@ -361,6 +376,7 @@ export function AdminTeamManagementClient({
         phone: c.phone || 'N/A',
         branch: c.branch,
         totalBookings: 0,
+        closedCases: 0,
         underProcess: 0,
         reachedMalaysia: 0,
         emgsCount: 0,
@@ -368,17 +384,21 @@ export function AdminTeamManagementClient({
       });
     });
 
-    // Count cases
+    // Count cases. Resolve each case's counselor by ID first (Phase 3): a case
+    // linked to a User account (counselorId) is grouped under that account's one
+    // canonical name, so free-text spelling variants stored in counselorName can
+    // no longer split or drop an ID-linked counselor's cases. Cases without a
+    // counselorId fall back to the normalized counselorName, as before.
     cases.forEach((c) => {
-      const cNameKey = (c.counselorName || '').toLowerCase().trim();
+      const resolvedName = c.counselorId && c.counselor?.name ? c.counselor.name : c.counselorName || '';
+      const cNameKey = resolvedName.toLowerCase().trim();
       if (cNameKey && map.has(cNameKey)) {
         const record = map.get(cNameKey)!;
         record.totalBookings += 1;
-        if (c.status === 'PROCESS_COMPLETED' || c.reachedMalaysia) {
-          record.reachedMalaysia += 1;
-        } else if (c.status !== 'DROPPED_REJECTED') {
-          record.underProcess += 1;
-        }
+        // Same single counting definition as the header KPIs (helpers above)
+        if (isCaseClosed(c)) record.closedCases += 1;
+        if (isCaseInProcess(c)) record.underProcess += 1;
+        if (hasReachedMalaysia(c)) record.reachedMalaysia += 1;
         if (c.emgsPaid) record.emgsCount += 1;
         if (c.valPercentage && c.valPercentage >= 35) record.valCount += 1;
       }
@@ -960,7 +980,7 @@ export function AdminTeamManagementClient({
           <div className="text-[10px] text-slate-400 mt-0.5">Active applications</div>
         </div>
 
-        {/* Box 2: Cases Closed (Booking Confirmed / Process Started) */}
+        {/* Box 2: Cases Closed (stage is PROCESS_COMPLETED or DROPPED_REJECTED) */}
         <div className="bg-white p-4 rounded-xl border border-indigo-200 bg-indigo-50/20 shadow-2xs">
           <div className="flex items-center justify-between text-indigo-700 mb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider">Cases Closed</span>
@@ -968,7 +988,7 @@ export function AdminTeamManagementClient({
           </div>
           <div className="text-2xl font-black text-indigo-700">{stats.casesClosed}</div>
           <div className="text-[10px] text-indigo-600 font-bold mt-0.5">
-            Bookings confirmed
+            Completed or withdrawn
           </div>
         </div>
 
@@ -1532,8 +1552,8 @@ export function AdminTeamManagementClient({
                   <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-xl text-center">
                     <div>
                       <div className="text-[9px] uppercase font-bold text-slate-400">Cases Closed</div>
-                      <div className="text-base font-black text-indigo-700">{c.totalBookings}</div>
-                      <div className="text-[8px] text-slate-400">Bookings</div>
+                      <div className="text-base font-black text-indigo-700">{c.closedCases}</div>
+                      <div className="text-[8px] text-slate-400">of {c.totalBookings} Bookings</div>
                     </div>
                     <div>
                       <div className="text-[9px] uppercase font-bold text-slate-400">Under Process</div>
