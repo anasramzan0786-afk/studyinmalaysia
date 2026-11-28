@@ -8,13 +8,7 @@ import {
   StyleSheet,
   type DocumentProps,
 } from '@react-pdf/renderer';
-import {
-  formatMYR,
-  formatPKR,
-  getFirstYearTuition,
-  getTotalFirstYearBudget,
-  DEFAULT_MYR_TO_PKR_RATE,
-} from '@/lib/utils';
+import { formatMYR, formatPKR, getFirstYearTuition, getTotalFirstYearBudget } from '@/lib/utils';
 import { APP_CONFIG } from '@/config';
 
 // Data shape the PDF needs for one program. Structurally compatible with the
@@ -295,7 +289,7 @@ function truncate(text: string, max: number): string {
 }
 
 function pkrLine(amountMYR: number): string {
-  return `IN PKR approx. ${formatPKR(amountMYR)} — at 1 MYR = Rs. ${DEFAULT_MYR_TO_PKR_RATE.toFixed(2)}`;
+  return `IN PKR approx. ${formatPKR(amountMYR)}`;
 }
 
 function ProgramSection({ program, index }: { program: PdfProgram; index: number }) {
