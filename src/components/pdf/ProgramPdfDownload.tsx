@@ -34,16 +34,20 @@ export function ProgramPdfDownload({
   const count = selectedIds.length;
   const overLimit = count > PDF_MAX_PROGRAMS;
 
-  // Pre-fill the counselor name from the signed-in account when the dialog opens.
+  // Pre-fill the counselor name from the signed-in account (fetch early, on
+  // mount, so it is already there when the dialog opens).
   useEffect(() => {
-    if (!isOpen || counselorName) return;
+    if (counselorName) return;
     fetch('/api/auth/me')
       .then((res) => res.json())
       .then((data) => {
-        if (data?.user?.username) setCounselorName(data.user.username);
+        const u = data?.user ?? {};
+        const fromEmail = typeof u.email === 'string' ? u.email.split('@')[0] : '';
+        const name = u.username || u.name || fromEmail;
+        if (name) setCounselorName(name);
       })
       .catch(() => {});
-  }, [isOpen, counselorName]);
+  }, [counselorName]);
 
   const handleOpen = () => {
     setError(null);
@@ -115,8 +119,8 @@ export function ProgramPdfDownload({
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-6 space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="text-base font-extrabold text-[#0B2553]">Download Program PDF</h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h3 className="text-lg font-extrabold text-[#0B2553]">Download Program PDF</h3>
+                <p className="text-[13px] leading-snug text-slate-600 mt-0.5">
                   A branded Meezab PDF for {count} selected program{count === 1 ? '' : 's'}, ready
                   to send to the student on WhatsApp.
                 </p>
@@ -142,30 +146,34 @@ export function ProgramPdfDownload({
             )}
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Student Name <span className="font-medium text-slate-400">(optional — shown as “Prepared for”)</span>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Student Name <span className="font-semibold text-slate-500">(optional — the PDF starts with “Dear …”)</span>
               </label>
               <input
                 type="text"
+                name="meezab-student-name"
+                autoComplete="off"
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
                 placeholder="e.g. Ahmed Raza"
                 maxLength={80}
-                className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
+                className="w-full text-sm font-medium text-slate-900 bg-white placeholder:text-slate-400 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Prepared By <span className="font-medium text-slate-400">(your name, from your account)</span>
+              <label className="block text-xs font-bold text-slate-800 mb-1.5">
+                Prepared By <span className="font-semibold text-slate-500">(your name, from your account)</span>
               </label>
               <input
                 type="text"
+                name="meezab-counselor-name"
+                autoComplete="off"
                 value={counselorName}
                 onChange={(e) => setCounselorName(e.target.value)}
                 placeholder="Counselor name"
                 maxLength={80}
-                className="w-full text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
+                className="w-full text-sm font-medium text-slate-900 bg-white placeholder:text-slate-400 border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
               />
             </div>
 
