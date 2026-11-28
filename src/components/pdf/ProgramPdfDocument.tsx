@@ -84,15 +84,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoBox: {
-    width: 80,
-    height: 80,
-    borderRadius: 10,
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
+    width: 84,
+    height: 84,
+    borderRadius: 12,
+    overflow: 'hidden',
     marginRight: 14,
   },
-  logoImage: { width: 74, height: 74 },
+  logoImage: { width: 84, height: 84 },
   logoMonogram: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: NAVY },
   headerTitle: { fontSize: 17.5, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
   headerSubtitle: {
@@ -144,6 +142,16 @@ const styles = StyleSheet.create({
   universityLine: { fontSize: 9.5, color: SLATE_600, marginTop: 2 },
   universityName: { fontFamily: 'Helvetica-Bold', color: SLATE_900 },
   metaLine: { fontSize: 8.5, color: SLATE_500, marginTop: 4 },
+  metaChips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 7 },
+  chip: {
+    backgroundColor: '#f1f5f9',
+    borderRadius: 999,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    marginRight: 6,
+  },
+  chipText: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: SLATE_600 },
+  feesPkr: { fontSize: 8, fontFamily: 'Helvetica-Bold', color: NAVY, textAlign: 'right', marginTop: 1 },
 
   // Fees box
   feesBox: {
@@ -204,7 +212,7 @@ const styles = StyleSheet.create({
   totalBudgetLabel: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
   totalBudgetCaption: { fontSize: 7.5, color: '#d1fae5', marginTop: 1 },
   totalBudgetValue: { fontSize: 13, fontFamily: 'Helvetica-Bold', color: '#ffffff', textAlign: 'right' },
-  totalBudgetPkr: { fontSize: 8, color: '#d1fae5', textAlign: 'right', marginTop: 1 },
+  totalBudgetPkr: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: '#fde68a', textAlign: 'right', marginTop: 2 },
 
   // Semester schedule
   scheduleHeading: { fontSize: 9, fontFamily: 'Helvetica-Bold', color: NAVY, marginTop: 12, marginBottom: 4 },
@@ -325,11 +333,17 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
             </Text>
           </View>
         </View>
-        <Text style={styles.metaLine}>{metaParts.join('   •   ')}</Text>
+        <View style={styles.metaChips}>
+          {metaParts.map((part) => (
+            <View key={part} style={styles.chip}>
+              <Text style={styles.chipText}>{part}</Text>
+            </View>
+          ))}
+        </View>
 
         {/* Fees */}
         <View style={styles.feesBox}>
-          <Text style={styles.feesHeading}>Fees &amp; First-Year Budget</Text>
+          <Text style={styles.feesHeading}>Fees &amp; First-Year Budget — Simple Breakdown</Text>
 
           <View style={[styles.feeRow, styles.feeRowBorder]}>
             <Text style={styles.feeLabel}>Total Tuition (full course)</Text>
@@ -360,17 +374,20 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
               <Text style={styles.totalFeesLabel}>First Year Fees</Text>
               <Text style={styles.totalFeesCaption}>First-year tuition fees</Text>
             </View>
-            <Text style={styles.totalFeesValue}>{formatMYR(firstYearFees)}</Text>
+            <View>
+              <Text style={styles.totalFeesValue}>{formatMYR(firstYearFees)}</Text>
+              <Text style={styles.feesPkr}>IN PKR approx. {formatPKR(firstYearFees)}</Text>
+            </View>
           </View>
 
           <View style={styles.totalBudgetRow}>
             <View>
               <Text style={styles.totalBudgetLabel}>First Year Budget</Text>
-              <Text style={styles.totalBudgetCaption}>First-year tuition + upfront package (EMGS, admin &amp; bond)</Text>
+              <Text style={styles.totalBudgetCaption}>First Year Fees + one-time package (EMGS, admin &amp; bond)</Text>
             </View>
             <View>
               <Text style={styles.totalBudgetValue}>{formatMYR(totalBudget)}</Text>
-              <Text style={styles.totalBudgetPkr}>approx. {formatPKR(totalBudget)}</Text>
+              <Text style={styles.totalBudgetPkr}>IN PKR approx. {formatPKR(totalBudget)}</Text>
             </View>
           </View>
         </View>
