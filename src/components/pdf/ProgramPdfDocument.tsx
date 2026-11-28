@@ -84,15 +84,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   logoBox: {
-    width: 56,
-    height: 56,
+    width: 64,
+    height: 64,
     borderRadius: 10,
     backgroundColor: '#ffffff',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 14,
   },
-  logoImage: { width: 48, height: 48 },
+  logoImage: { width: 58, height: 58 },
   logoMonogram: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: NAVY },
   headerTitle: { fontSize: 17.5, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
   headerSubtitle: {
