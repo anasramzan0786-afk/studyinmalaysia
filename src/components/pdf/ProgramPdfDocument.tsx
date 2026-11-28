@@ -192,10 +192,10 @@ const styles = StyleSheet.create({
 
   // Total bands
   bandDark: {
-    marginTop: 14,
+    marginTop: 12,
     backgroundColor: BAND_DARK,
     borderRadius: 10,
-    paddingVertical: 11,
+    paddingVertical: 7,
     paddingHorizontal: 14,
   },
   bandGreen: {
@@ -222,10 +222,10 @@ const styles = StyleSheet.create({
   },
   bandCaptionDark: { fontSize: 7.5, color: '#cbd5e1', marginTop: 2 },
   bandCaptionGreen: { fontSize: 7.5, color: BAND_GREEN_INK, marginTop: 2 },
-  bandAmountGold: { fontSize: 16, fontFamily: 'Helvetica-Bold', color: GOLD },
+  bandAmountGold: { fontSize: 14.5, fontFamily: 'Helvetica-Bold', color: GOLD },
   bandAmountGreen: { fontSize: 16, fontFamily: 'Helvetica-Bold', color: BAND_GREEN_INK },
-  bandPkrDark: { fontSize: 7.5, color: '#e2e8f0', marginTop: 7 },
-  bandPkrGreen: { fontSize: 7.5, color: BAND_GREEN_INK, marginTop: 7 },
+  bandPkrDark: { fontSize: 8.5, color: '#e2e8f0', marginTop: 5 },
+  bandPkrGreen: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: BAND_GREEN_INK, marginTop: 6 },
 
   // Scholarship note
   scholarshipNote: {
@@ -282,9 +282,7 @@ function truncate(text: string, max: number): string {
 }
 
 function pkrLine(amountMYR: number): string {
-  return `IN PKR approx. ${formatPKR(amountMYR)} — at 1 MYR = Rs. ${DEFAULT_MYR_TO_PKR_RATE.toFixed(
-    2,
-  )}, for guidance only`;
+  return `IN PKR approx. ${formatPKR(amountMYR)} — at 1 MYR = Rs. ${DEFAULT_MYR_TO_PKR_RATE.toFixed(2)}`;
 }
 
 function ProgramSection({ program, index }: { program: PdfProgram; index: number }) {
@@ -312,10 +310,22 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
     { label: 'Currency', value: 'MYR' },
   ].filter(Boolean) as { label: string; value: string }[];
 
+  const scholarshipText = (program.scholarship ?? '').trim().toLowerCase();
   const showScholarship =
-    program.scholarship &&
-    program.scholarship.trim() &&
-    !['no', 'none', 'n/a', 'na', '-'].includes(program.scholarship.trim().toLowerCase());
+    scholarshipText.length > 0 &&
+    ![
+      'no',
+      'none',
+      'n/a',
+      'na',
+      '-',
+      'nil',
+      '0',
+      'not available',
+      'no scholarship',
+      'no scholarship available',
+    ].includes(scholarshipText) &&
+    !scholarshipText.startsWith('no ');
 
   return (
     <View style={styles.programSection}>
@@ -362,7 +372,7 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
         <View style={styles.feeRow}>
           <View>
             <Text style={styles.feeLabel}>EMGS processing &amp; eVAL fee</Text>
-            <Text style={styles.feeSub}>One-time, paid with the application</Text>
+            <Text style={styles.feeSub}>Before visa approval • Non-refundable</Text>
           </View>
           <Text style={styles.feeValue}>{formatMYR(emgsFee)}</Text>
         </View>
@@ -382,8 +392,8 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
         <View style={styles.bandDark}>
           <View style={styles.bandTop}>
             <View>
-              <Text style={styles.bandLabelDark}>First Year Fees</Text>
-              <Text style={styles.bandCaptionDark}>Tuition for your first year</Text>
+              <Text style={styles.bandLabelDark}>First Year Tuition Fees</Text>
+              <Text style={styles.bandCaptionDark}>Tuition only — one-time charges not included</Text>
             </View>
             <Text style={styles.bandAmountGold}>{formatMYR(firstYearFees)}</Text>
           </View>
@@ -394,9 +404,9 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
         <View style={styles.bandGreen}>
           <View style={styles.bandTop}>
             <View>
-              <Text style={styles.bandLabelGreen}>First Year Budget</Text>
+              <Text style={styles.bandLabelGreen}>First Year Complete Budget</Text>
               <Text style={styles.bandCaptionGreen}>
-                First Year Fees + one-time package (EMGS, admin &amp; bond)
+                First Year Tuition Fees + one-time package (EMGS, admin &amp; bond)
               </Text>
             </View>
             <Text style={styles.bandAmountGreen}>{formatMYR(totalBudget)}</Text>
@@ -449,7 +459,7 @@ export function ProgramPdfDocument({
             <Text style={styles.headerSub}>Study in Malaysia — Program Options</Text>
           </View>
           <View style={styles.headerCorner}>
-            <Text style={styles.cornerLabel}>Prepared by</Text>
+            <Text style={styles.cornerLabel}>Counselor</Text>
             <Text style={styles.cornerValue}>{counselorName}</Text>
             <Text style={styles.cornerLabel}>Date</Text>
             <Text style={[styles.cornerValue, { marginBottom: 0 }]}>{generatedOn}</Text>
