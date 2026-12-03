@@ -217,7 +217,7 @@ export default async function AdminDashboardPage() {
             Bulk Program &amp; Fee Importer
           </h2>
           <p className="text-xs sm:text-sm text-slate-300">
-            Import or update courses via CSV template or prospectus document scan.
+            Import or update courses in bulk using the CSV template.
           </p>
         </div>
         <Link
