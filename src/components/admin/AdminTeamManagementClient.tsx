@@ -2690,7 +2690,11 @@ export function AdminTeamManagementClient({
                   <option value="">— Choose a university, or type below —</option>
                   {portalUniversities.map((uni) => {
                     const alreadyOnPanel = panelUnis.some(
-                      (p) => p.name.trim().toLowerCase() === uni.name.trim().toLowerCase()
+                      (p) =>
+                        p.name.trim().toLowerCase() === uni.name.trim().toLowerCase() ||
+                        (p.shortName &&
+                          uni.shortName &&
+                          p.shortName.trim().toLowerCase() === uni.shortName.trim().toLowerCase())
                     );
                     return (
                       <option key={uni.id} value={uni.id} disabled={alreadyOnPanel}>
