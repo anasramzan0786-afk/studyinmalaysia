@@ -9,6 +9,9 @@ import {
   Image,
   StyleSheet,
   Font,
+  Svg,
+  Path,
+  Circle,
   type DocumentProps,
 } from '@react-pdf/renderer';
 import { formatMYR, formatPKR, getFirstYearTuition, getTotalFirstYearBudget } from '@/lib/utils';
@@ -352,14 +355,30 @@ const styles = StyleSheet.create({
   },
   footerText: { fontSize: 7.5, color: '#ffffff', lineHeight: 1.4 },
   footerBrand: { fontFamily: SANS_BOLD, color: '#ffffff' },
+  footerLeft: { flexDirection: 'row', alignItems: 'center', maxWidth: '78%' },
+  footerPin: { marginRight: 3 },
 });
 
-function formatWhatsappDisplay(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('92')) {
-    return `+92 ${digits.slice(2, 5)} ${digits.slice(5)}`;
-  }
-  return raw;
+// Footer head-office line for the PDF only: Anas asked for the Lahore head
+// office here, so this string lives in the PDF component — APP_CONFIG and the
+// portal pages keep their own officeLocation untouched.
+const PDF_FOOTER_HEAD_OFFICE = 'Head Office: 29-J3, Johar Town, Lahore';
+
+/**
+ * Small red location pin for the footer, drawn as vector shapes (the PDF
+ * fonts carry no pin glyph). The centre hole is filled with the footer navy
+ * so it reads as punched out of the pin on the dark band.
+ */
+function LocationPin() {
+  return (
+    <Svg width={8} height={8} viewBox="0 0 24 24" style={styles.footerPin}>
+      <Path
+        fill={RED}
+        d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
+      />
+      <Circle cx={12} cy={9} r={2.5} fill={FOOTER_NAVY} />
+    </Svg>
+  );
 }
 
 function truncate(text: string, max: number): string {
@@ -504,8 +523,6 @@ export function ProgramPdfDocument({
   generatedOn,
   logoSrc,
 }: ProgramPdfDocumentProps) {
-  const whatsappDisplay = formatWhatsappDisplay(APP_CONFIG.whatsappNumber);
-
   return (
     <Document
       title={studentName ? `Meezab Program Options for ${studentName}` : 'Meezab Program Options'}
@@ -570,11 +587,13 @@ export function ProgramPdfDocument({
         {/* Footer on every page */}
         <View style={styles.footer} fixed>
           <View style={styles.footerBandBg} />
-          <View style={{ maxWidth: '78%' }}>
+          <View style={styles.footerLeft}>
             <Text style={styles.footerText}>
               <Text style={styles.footerBrand}>{APP_CONFIG.companyName}</Text>
-              {`  •  WhatsApp ${whatsappDisplay}  •  ${APP_CONFIG.officeLocation}`}
+              {'  •  '}
             </Text>
+            <LocationPin />
+            <Text style={styles.footerText}>{PDF_FOOTER_HEAD_OFFICE}</Text>
           </View>
           <Text
             style={styles.footerText}
