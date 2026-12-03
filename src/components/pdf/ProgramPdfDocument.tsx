@@ -234,17 +234,21 @@ const styles = StyleSheet.create({
   summaryRowValue: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: NAVY, textAlign: 'right' },
   summaryRowPkr: { fontSize: 8, color: SLATE_500, textAlign: 'right', marginTop: 1 },
 
-  // Scholarship note
-  scholarshipNote: {
-    marginTop: 10,
-    backgroundColor: '#fffbeb',
+  // Scholarship band — full-width highlight above the summary box, so the
+  // scholarship reads as a headline part of the offer, not a footnote.
+  scholarshipBand: {
+    marginTop: 12,
+    backgroundColor: '#fef3c7',
     borderWidth: 1,
-    borderColor: '#fde68a',
+    borderColor: GOLD,
+    borderLeftWidth: 4,
+    borderLeftColor: GOLD,
     borderRadius: 8,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
   },
-  scholarshipText: { fontSize: 8.5, color: GOLD_DARK, fontFamily: 'Helvetica-Bold' },
+  scholarshipBandText: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: INK, lineHeight: 1.4 },
+  scholarshipBandLabel: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: GOLD_DARK },
 
   // Closing
   finePrint: { fontSize: 8, color: SLATE_500, lineHeight: 1.55, marginTop: 26 },
@@ -374,6 +378,14 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
           </View>
           <Text style={styles.feeValue}>{formatMYR(miscFee)}</Text>
         </View>
+        {showScholarship ? (
+          <View style={styles.scholarshipBand}>
+            <Text style={styles.scholarshipBandText}>
+              <Text style={styles.scholarshipBandLabel}>SCHOLARSHIP: </Text>
+              {truncate(program.scholarship as string, 220)}
+            </Text>
+          </View>
+        ) : null}
         {/* Single summary box — the same shape as the portal program card */}
         <View style={styles.summaryBox}>
           <View style={styles.summaryHeader}>
@@ -398,14 +410,6 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
             <Text style={styles.summaryRowLabel}>One-time package (EMGS, admin &amp; bond)</Text>
             <Text style={styles.summaryRowValue}>{formatMYR(upfrontTotal)}</Text>
           </View>
-
-          {showScholarship ? (
-            <View style={[styles.scholarshipNote, { marginTop: 8 }]}>
-              <Text style={styles.scholarshipText}>
-                Scholarship / Rebate: {truncate(program.scholarship as string, 220)}
-              </Text>
-            </View>
-          ) : null}
         </View>
       </View>
     </View>
