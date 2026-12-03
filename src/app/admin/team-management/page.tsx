@@ -30,6 +30,12 @@ export default async function AdminTeamManagementPage() {
     });
   }
 
+  // 2b. Fetch Portal Universities (offered as quick-pick options in the Add Panel University form)
+  const portalUniversities = await db.university.findMany({
+    select: { id: true, name: true, shortName: true, websiteUrl: true, intakeMonths: true },
+    orderBy: { name: 'asc' },
+  });
+
   // 3. Fetch Tracked Counselors (Admin-managed custom list)
   const counselors = await db.trackedCounselor.findMany({
     orderBy: { name: 'asc' },
@@ -76,6 +82,7 @@ export default async function AdminTeamManagementPage() {
       counselors={counselors}
       initialReferrals={referrals as any}
       initialPanelUnis={panelUnis}
+      portalUniversities={portalUniversities}
     />
   );
 }
