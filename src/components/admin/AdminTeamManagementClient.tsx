@@ -128,11 +128,20 @@ interface DirectPanelUniItem {
   active: boolean;
 }
 
+interface PortalUniversityItem {
+  id: string;
+  name: string;
+  shortName: string;
+  websiteUrl: string | null;
+  intakeMonths: string | null;
+}
+
 interface Props {
   initialCases: StudentCaseItem[];
   counselors: TrackedCounselorItem[];
   initialReferrals: ReferralItem[];
   initialPanelUnis: DirectPanelUniItem[];
+  portalUniversities: PortalUniversityItem[];
 }
 
 // ── Single counting definition (Phase 3) ─────────────────────────────────────
@@ -152,6 +161,7 @@ export function AdminTeamManagementClient({
   counselors: initialCounselors,
   initialReferrals,
   initialPanelUnis,
+  portalUniversities,
 }: Props) {
   const [activeTab, setActiveTab] = useState<'cases' | 'referrals' | 'counselors' | 'panel'>('cases');
   const [cases, setCases] = useState<StudentCaseItem[]>(initialCases);
@@ -286,6 +296,25 @@ export function AdminTeamManagementClient({
   });
 
   const [editingUniData, setEditingUniData] = useState<DirectPanelUniItem | null>(null);
+
+  // Quick-pick selection in the Add Panel University form (portal universities list)
+  const [selectedPortalUniId, setSelectedPortalUniId] = useState('');
+
+  // Fill the Add Panel University form from a portal university record.
+  // Every field stays editable afterwards; picking the blank option changes nothing.
+  const handlePortalUniPick = (portalUniId: string) => {
+    setSelectedPortalUniId(portalUniId);
+    if (!portalUniId) return;
+    const uni = portalUniversities.find((u) => u.id === portalUniId);
+    if (!uni) return;
+    setNewUniData((prev) => ({
+      ...prev,
+      name: uni.name,
+      shortName: uni.shortName || '',
+      directPortalUrl: uni.websiteUrl || '',
+      supportedIntakes: uni.intakeMonths || '',
+    }));
+  };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -841,6 +870,7 @@ export function AdminTeamManagementClient({
       setPanelUnis((prev) => [...prev, data.university]);
       notify(`${data.university.name} added to direct panel!`);
       setIsPanelModalOpen(false);
+      setSelectedPortalUniId('');
       setNewUniData({
         name: '',
         shortName: '',
@@ -2650,6 +2680,28 @@ export function AdminTeamManagementClient({
             </div>
 
             <form onSubmit={handleAddPanelUni} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Select from portal universities</label>
+                <select
+                  value={selectedPortalUniId}
+                  onChange={(e) => handlePortalUniPick(e.target.value)}
+                  className="w-full text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white"
+                >
+                  <option value="">— Choose a university, or type below —</option>
+                  {portalUniversities.map((uni) => {
+                    const alreadyOnPanel = panelUnis.some(
+                      (p) => p.name.trim().toLowerCase() === uni.name.trim().toLowerCase()
+                    );
+                    return (
+                      <option key={uni.id} value={uni.id} disabled={alreadyOnPanel}>
+                        {uni.name}
+                        {alreadyOnPanel ? ' (Already on panel)' : ''}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">University Name *</label>
                 <input
