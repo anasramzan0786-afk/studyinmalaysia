@@ -302,12 +302,6 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
   const miscFee = program.miscFeesMYR || 6000;
   const upfrontTotal = program.totalInitialMYR || 9500;
 
-  const laterYears: { label: string; value?: number | null }[] = [
-    { label: 'Tuition — Year 2', value: program.secondYearFeeMYR },
-    { label: 'Tuition — Year 3', value: program.thirdYearFeeMYR },
-    { label: 'Tuition — Year 4', value: program.fourthYearFeeMYR },
-  ].filter((row) => row.value && row.value > 0);
-
   const location = program.university.location || program.university.city || '';
 
   const metaCols: { label: string; value: string }[] = [
@@ -361,19 +355,9 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
 
         <Text style={styles.sectionLabel}>Programme Fees</Text>
         <View style={styles.feeRow}>
-          <Text style={styles.feeLabel}>Full course tuition (all years)</Text>
-          <Text style={styles.feeValue}>{formatMYR(program.tuitionMYR)}</Text>
-        </View>
-        <View style={styles.feeRow}>
           <Text style={styles.feeLabel}>Tuition — Year 1</Text>
           <Text style={styles.feeValue}>{formatMYR(firstYearFees)}</Text>
         </View>
-        {laterYears.map((row) => (
-          <View key={row.label} style={styles.feeRow}>
-            <Text style={styles.feeLabel}>{row.label}</Text>
-            <Text style={styles.feeValue}>{formatMYR(row.value)}</Text>
-          </View>
-        ))}
 
         <Text style={styles.sectionLabel}>One-Time Charges — First Year</Text>
         <View style={styles.feeRow}>
