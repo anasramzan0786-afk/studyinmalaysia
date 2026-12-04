@@ -118,7 +118,7 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen flex bg-[#F8FAFC]">
       {/* 1. DESKTOP PERMANENT MINIMAL SIDEBAR (MEEZAB NAVY & RED) */}
-      <aside className="hidden lg:flex flex-col w-64 fixed inset-y-0 left-0 z-30 bg-[#0B2553] border-r border-[#07172B] text-slate-200">
+      <aside className="hidden min-[840px]:flex flex-col w-64 fixed inset-y-0 left-0 z-30 bg-[#0B2553] border-r border-[#07172B] text-slate-200">
         {/* Brand Header */}
         <div className="p-5 border-b border-white/10">
           <Link href="/" className="flex items-center gap-3">
@@ -283,14 +283,14 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
       {/* 2. MOBILE DRAWER OVERLAY */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/60 backdrop-blur-xs min-[840px]:hidden"
           onClick={() => setIsMobileOpen(false)}
         />
       )}
 
       {/* 3. MOBILE DRAWER SIDEBAR */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0B2553] border-r border-slate-800 text-slate-200 flex flex-col transform transition-transform duration-300 ease-in-out lg:hidden ${
+        className={`fixed inset-y-0 left-0 z-50 w-72 bg-[#0B2553] border-r border-slate-800 text-slate-200 flex flex-col transform transition-transform duration-300 ease-in-out min-[840px]:hidden ${
           isMobileOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -400,14 +400,14 @@ export function PortalLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* 4. MAIN WORKSPACE CONTAINER */}
-      <div className="flex-1 flex flex-col min-w-0 lg:pl-64">
+      <div className="flex-1 flex flex-col min-w-0 min-[840px]:pl-64">
         {/* Clean, Minimal Topbar */}
         <header className="sticky top-0 z-20 h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 lg:px-8">
           {/* Mobile hamburger & Portal Breadcrumb */}
           <div className="flex items-center gap-3">
             <button
               onClick={() => setIsMobileOpen(true)}
-              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 lg:hidden"
+              className="p-2 rounded-xl text-slate-700 hover:bg-slate-100 min-[840px]:hidden"
               aria-label="Open sidebar"
             >
               <Menu className="w-5 h-5" />
