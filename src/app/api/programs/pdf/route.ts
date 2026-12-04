@@ -58,7 +58,7 @@ export async function POST(request: Request) {
     const records = await db.program.findMany({
       where: { id: { in: uniqueIds } },
       include: {
-        university: { select: { name: true, shortName: true, location: true, city: true } },
+        university: { select: { name: true, shortName: true, location: true, city: true, qsRank: true } },
         semesterSchedules: true,
       },
     });

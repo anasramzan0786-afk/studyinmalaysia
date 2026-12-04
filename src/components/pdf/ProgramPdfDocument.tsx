@@ -1,4 +1,6 @@
 import React from 'react';
+import { existsSync } from 'fs';
+import path from 'path';
 import {
   Document,
   Page,
@@ -6,10 +8,52 @@ import {
   Text,
   Image,
   StyleSheet,
+  Font,
+  Svg,
+  Path,
+  Circle,
   type DocumentProps,
 } from '@react-pdf/renderer';
 import { formatMYR, formatPKR, getFirstYearTuition, getTotalFirstYearBudget } from '@/lib/utils';
 import { APP_CONFIG } from '@/config';
+
+// Brand font: Poppins — the clean geometric sans used on www.meezabfuture.com.
+// Registered from the TTFs in public/fonts (Google Fonts). If the files cannot
+// be found, the document falls back to Helvetica so PDF generation never
+// fails over branding.
+const POPPINS_DIR = path.join(process.cwd(), 'public', 'fonts');
+const POPPINS_FILES = {
+  regular: path.join(POPPINS_DIR, 'Poppins-Regular.ttf'),
+  medium: path.join(POPPINS_DIR, 'Poppins-Medium.ttf'),
+  semibold: path.join(POPPINS_DIR, 'Poppins-SemiBold.ttf'),
+  bold: path.join(POPPINS_DIR, 'Poppins-Bold.ttf'),
+};
+let hasPoppins = Object.values(POPPINS_FILES).every((file) => {
+  try {
+    return existsSync(file);
+  } catch {
+    return false;
+  }
+});
+if (hasPoppins) {
+  try {
+    Font.register({
+      family: 'Poppins',
+      fonts: [
+        { src: POPPINS_FILES.regular, fontWeight: 400 },
+        { src: POPPINS_FILES.medium, fontWeight: 500 },
+        { src: POPPINS_FILES.semibold, fontWeight: 600 },
+        { src: POPPINS_FILES.bold, fontWeight: 700 },
+      ],
+    });
+    // Alias so existing "bold family" styles map to the real Poppins Bold face.
+    Font.register({ family: 'Poppins-Bold', src: POPPINS_FILES.bold });
+  } catch {
+    hasPoppins = false;
+  }
+}
+const SANS = hasPoppins ? 'Poppins' : 'Helvetica';
+const SANS_BOLD = hasPoppins ? 'Poppins-Bold' : 'Helvetica-Bold';
 
 // Data shape the PDF needs for one program. Structurally compatible with the
 // Prisma Program record fetched with { university, semesterSchedules } included.
@@ -38,6 +82,7 @@ export interface PdfProgram {
     shortName?: string | null;
     location?: string | null;
     city?: string | null;
+    qsRank?: string | null;
   };
   semesterSchedules?: { semester: string; tuitionMYR: number; miscMYR: number }[] | null;
 }
@@ -52,7 +97,12 @@ export interface ProgramPdfDocumentProps {
   logoSrc?: string;
 }
 
-const NAVY = '#0B2553';
+// Brand palette sampled from www.meezabfuture.com (2026-12-03).
+const NAVY = '#283F95'; // website primary royal blue
+const MED_BLUE = '#3A60A1'; // website secondary blue
+const FOOTER_NAVY = '#2A476F'; // website footer navy
+const RED = '#B8262F'; // website CTA red
+const RED_BAR = '#BA2E34'; // website top information bar
 const GOLD = '#E8A300';
 const GOLD_DARK = '#9A6700';
 const INK = '#0f172a';
@@ -62,13 +112,23 @@ const LINE = '#e2e8f0';
 
 const styles = StyleSheet.create({
   page: {
-    fontFamily: 'Helvetica',
+    fontFamily: SANS,
     fontSize: 9.5,
     color: INK,
     paddingTop: 34,
     paddingBottom: 54,
     paddingHorizontal: 42,
     backgroundColor: '#ffffff',
+  },
+
+  // Thin red top bar, echoing the website's top information bar
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 8,
+    backgroundColor: RED_BAR,
   },
 
   // Header — clean white header, logo embedded with its own background
@@ -84,11 +144,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  logoMonogram: { fontSize: 26, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
-  headerName: { fontSize: 15.5, fontFamily: 'Helvetica-Bold', color: NAVY },
+  logoMonogram: { fontSize: 26, fontFamily: SANS_BOLD, color: '#ffffff' },
+  headerName: { fontSize: 15.5, fontFamily: SANS_BOLD, color: NAVY },
   headerSub: {
     fontSize: 8,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: GOLD_DARK,
     letterSpacing: 1.4,
     textTransform: 'uppercase',
@@ -97,14 +157,14 @@ const styles = StyleSheet.create({
   headerCorner: { alignItems: 'flex-end', marginLeft: 12 },
   cornerLabel: {
     fontSize: 6.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: SLATE_500,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
   cornerValue: {
     fontSize: 9,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: INK,
     marginTop: 1,
     marginBottom: 6,
@@ -114,17 +174,17 @@ const styles = StyleSheet.create({
   // Divider with a gold segment
   divider: { flexDirection: 'row', marginTop: 14 },
   dividerGold: { width: 72, height: 3, backgroundColor: GOLD },
-  dividerRest: { flex: 1, height: 3, backgroundColor: INK },
+  dividerRest: { flex: 1, height: 3, backgroundColor: NAVY },
 
   // Greeting
   introLine: { fontSize: 10.5, color: INK, marginTop: 14, lineHeight: 1.5 },
-  introName: { fontFamily: 'Helvetica-Bold', color: NAVY },
+  introName: { fontFamily: SANS_BOLD, color: NAVY },
 
   // Program section
   programSection: { marginTop: 26 },
   levelPill: {
     alignSelf: 'flex-start',
-    backgroundColor: '#fef3c7',
+    backgroundColor: RED,
     borderRadius: 999,
     paddingVertical: 3,
     paddingHorizontal: 9,
@@ -132,31 +192,38 @@ const styles = StyleSheet.create({
   },
   levelPillText: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
+    color: '#ffffff',
+    letterSpacing: 0.8,
+    textTransform: 'uppercase',
+  },
+  programTitle: { fontSize: 16.5, fontFamily: SANS_BOLD, color: NAVY, lineHeight: 1.25 },
+  universityLine: { fontSize: 9.5, color: SLATE_600, marginTop: 4 },
+  universityName: { fontFamily: SANS_BOLD, color: INK },
+  qsLine: { fontSize: 8, color: SLATE_600, marginTop: 3 },
+  qsLabel: {
+    fontFamily: SANS_BOLD,
     color: GOLD_DARK,
     letterSpacing: 0.8,
     textTransform: 'uppercase',
   },
-  programTitle: { fontSize: 16.5, fontFamily: 'Helvetica-Bold', color: INK, lineHeight: 1.25 },
-  universityLine: { fontSize: 9.5, color: SLATE_600, marginTop: 4 },
-  universityName: { fontFamily: 'Helvetica-Bold', color: INK },
 
   metaStrip: { flexDirection: 'row', marginTop: 14 },
   metaCol: { marginRight: 34 },
   metaLabel: {
     fontSize: 6.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: SLATE_500,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
   },
-  metaValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK, marginTop: 2 },
+  metaValue: { fontSize: 9.5, fontFamily: SANS_BOLD, color: INK, marginTop: 2 },
 
   // Fee rows
   sectionLabel: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
-    color: SLATE_500,
+    fontFamily: SANS_BOLD,
+    color: GOLD_DARK,
     letterSpacing: 1.2,
     textTransform: 'uppercase',
     marginTop: 18,
@@ -172,17 +239,17 @@ const styles = StyleSheet.create({
   },
   feeLabel: { fontSize: 9.5, color: INK },
   feeSub: { fontSize: 7.5, color: SLATE_500, marginTop: 1 },
-  feeValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
+  feeValue: { fontSize: 9.5, fontFamily: SANS_BOLD, color: INK },
   subtotalRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 5,
   },
-  subtotalLabel: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
-  subtotalValue: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: INK },
+  subtotalLabel: { fontSize: 9.5, fontFamily: SANS_BOLD, color: INK },
+  subtotalValue: { fontSize: 9.5, fontFamily: SANS_BOLD, color: INK },
 
   // Single summary box — mirrors the portal program card's budget module:
-  // one bordered box, a green header with the complete budget, then the
+  // one bordered box, a royal-blue header with the complete budget, then the
   // two figures it is made of.
   summaryBox: {
     marginTop: 14,
@@ -193,7 +260,7 @@ const styles = StyleSheet.create({
     padding: 10,
   },
   summaryHeader: {
-    backgroundColor: '#047857',
+    backgroundColor: NAVY,
     borderRadius: 8,
     paddingVertical: 9,
     paddingHorizontal: 12,
@@ -201,16 +268,16 @@ const styles = StyleSheet.create({
   summaryHeaderTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   summaryLabel: {
     fontSize: 8.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: '#ffffff',
     letterSpacing: 1.1,
     textTransform: 'uppercase',
   },
   summaryPill: {
     fontSize: 7,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: '#ffffff',
-    backgroundColor: '#065f46',
+    backgroundColor: MED_BLUE,
     borderRadius: 999,
     paddingVertical: 2,
     paddingHorizontal: 7,
@@ -221,8 +288,8 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     marginTop: 5,
   },
-  summaryAmount: { fontSize: 17, fontFamily: 'Helvetica-Bold', color: '#ffffff' },
-  summaryPkr: { fontSize: 9.5, fontFamily: 'Helvetica-Bold', color: '#fde68a', textAlign: 'right' },
+  summaryAmount: { fontSize: 17, fontFamily: SANS_BOLD, color: '#ffffff' },
+  summaryPkr: { fontSize: 9.5, fontFamily: SANS_BOLD, color: '#fde68a', textAlign: 'right' },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -231,7 +298,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   summaryRowLabel: { fontSize: 9.5, color: SLATE_600 },
-  summaryRowValue: { fontSize: 10, fontFamily: 'Helvetica-Bold', color: NAVY, textAlign: 'right' },
+  summaryRowValue: { fontSize: 10, fontFamily: SANS_BOLD, color: NAVY, textAlign: 'right' },
   summaryRowPkr: { fontSize: 8, color: SLATE_500, textAlign: 'right', marginTop: 1 },
 
   // Scholarship band — full-width highlight above the summary box, so the
@@ -247,44 +314,71 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     paddingHorizontal: 12,
   },
-  scholarshipBandText: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: INK, lineHeight: 1.4 },
-  scholarshipBandLabel: { fontSize: 10.5, fontFamily: 'Helvetica-Bold', color: GOLD_DARK },
+  scholarshipBandText: { fontSize: 10.5, fontFamily: SANS_BOLD, color: INK, lineHeight: 1.4 },
+  scholarshipBandLabel: { fontSize: 10.5, fontFamily: SANS_BOLD, color: GOLD_DARK },
 
   // Closing
   finePrint: { fontSize: 8, color: SLATE_500, lineHeight: 1.55, marginTop: 26 },
   nextSteps: { fontSize: 8.5, color: SLATE_600, lineHeight: 1.55, marginTop: 8 },
   preparedByLine: {
     fontSize: 7.5,
-    fontFamily: 'Helvetica-Bold',
+    fontFamily: SANS_BOLD,
     color: SLATE_500,
     letterSpacing: 1.6,
     textTransform: 'uppercase',
     marginTop: 14,
   },
 
-  // Footer (fixed on every page)
+  // Footer (fixed on every page) — dark navy band echoing the website footer
   footer: {
     position: 'absolute',
-    bottom: 24,
+    bottom: 18,
     left: 42,
     right: 42,
-    borderTopWidth: 1,
-    borderTopColor: LINE,
-    paddingTop: 7,
+    height: 34,
+    paddingHorizontal: 12,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
-  footerText: { fontSize: 7.5, color: SLATE_500, lineHeight: 1.4 },
-  footerBrand: { fontFamily: 'Helvetica-Bold', color: NAVY },
+  // Navy background layer inside the fixed footer (explicit footer height):
+  // a backgroundColor on the fixed element itself makes @react-pdf paint it
+  // across the whole page, so the colour sits on this inset layer instead.
+  footerBandBg: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: FOOTER_NAVY,
+    borderRadius: 8,
+  },
+  footerText: { fontSize: 7.5, color: '#ffffff', lineHeight: 1.4 },
+  footerBrand: { fontFamily: SANS_BOLD, color: '#ffffff' },
+  footerLeft: { flexDirection: 'row', alignItems: 'center', maxWidth: '78%' },
+  footerPin: { marginRight: 3 },
 });
 
-function formatWhatsappDisplay(raw: string): string {
-  const digits = raw.replace(/\D/g, '');
-  if (digits.length === 12 && digits.startsWith('92')) {
-    return `+92 ${digits.slice(2, 5)} ${digits.slice(5)}`;
-  }
-  return raw;
+// Footer head-office line for the PDF only: Anas asked for the Lahore head
+// office here, so this string lives in the PDF component — APP_CONFIG and the
+// portal pages keep their own officeLocation untouched.
+const PDF_FOOTER_HEAD_OFFICE = 'Head Office: 29-J3, Johar Town, Lahore';
+
+/**
+ * Small red location pin for the footer, drawn as vector shapes (the PDF
+ * fonts carry no pin glyph). The centre hole is filled with the footer navy
+ * so it reads as punched out of the pin on the dark band.
+ */
+function LocationPin() {
+  return (
+    <Svg width={8} height={8} viewBox="0 0 24 24" style={styles.footerPin}>
+      <Path
+        fill={RED}
+        d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"
+      />
+      <Circle cx={12} cy={9} r={2.5} fill={FOOTER_NAVY} />
+    </Svg>
+  );
 }
 
 function truncate(text: string, max: number): string {
@@ -347,6 +441,12 @@ function ProgramSection({ program, index }: { program: PdfProgram; index: number
           <Text style={styles.universityName}>{program.university.name}</Text>
           {location ? <Text>{`  •  ${location}`}</Text> : null}
         </Text>
+        {program.university.qsRank?.trim() ? (
+          <Text style={styles.qsLine}>
+            <Text style={styles.qsLabel}>QS Ranking: </Text>
+            {program.university.qsRank.trim()}
+          </Text>
+        ) : null}
 
         <View style={styles.metaStrip}>
           {metaCols.map((col) => (
@@ -423,8 +523,6 @@ export function ProgramPdfDocument({
   generatedOn,
   logoSrc,
 }: ProgramPdfDocumentProps) {
-  const whatsappDisplay = formatWhatsappDisplay(APP_CONFIG.whatsappNumber);
-
   return (
     <Document
       title={studentName ? `Meezab Program Options for ${studentName}` : 'Meezab Program Options'}
@@ -432,6 +530,8 @@ export function ProgramPdfDocument({
       creator={APP_CONFIG.companyName}
     >
       <Page size="A4" style={styles.page}>
+        {/* Red top bar, echoing the website's top information bar */}
+        <View style={styles.topBar} fixed />
         {/* Header */}
         <View style={styles.header}>
           {logoSrc ? (
@@ -479,19 +579,21 @@ export function ProgramPdfDocument({
           offer letter. Living costs are not included.
         </Text>
         <Text style={styles.nextSteps}>
-          To apply, or to ask anything about these options, message your Meezab counselor on
-          WhatsApp at {whatsappDisplay} or email {APP_CONFIG.contactEmail}. Your counselor will
-          confirm seat availability and the documents needed for your application.
+          To apply, or to ask anything about these options, message your Meezab counselor. Your
+          counselor will confirm seat availability and the documents needed for your application.
         </Text>
         <Text style={styles.preparedByLine}>Prepared by {APP_CONFIG.companyName}</Text>
 
         {/* Footer on every page */}
         <View style={styles.footer} fixed>
-          <View style={{ maxWidth: '78%' }}>
+          <View style={styles.footerBandBg} />
+          <View style={styles.footerLeft}>
             <Text style={styles.footerText}>
               <Text style={styles.footerBrand}>{APP_CONFIG.companyName}</Text>
-              {`  •  WhatsApp ${whatsappDisplay}  •  ${APP_CONFIG.officeLocation}`}
+              {'  •  '}
             </Text>
+            <LocationPin />
+            <Text style={styles.footerText}>{PDF_FOOTER_HEAD_OFFICE}</Text>
           </View>
           <Text
             style={styles.footerText}
