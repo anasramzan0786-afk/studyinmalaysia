@@ -42,13 +42,13 @@ try {
         academicReq: true,
         englishReq: true,
         pakistanNotes: true,
-        university: { select: { id: true, name: true, shortName: true, logo: true, location: true } },
+        university: { select: { id: true, name: true, shortName: true, logo: true, location: true, city: true } },
         semesterSchedules: { select: { semester: true, tuitionMYR: true, miscMYR: true } },
       },
       orderBy: { tuitionMYR: 'asc' },
     }),
     db.university.findMany({
-      select: { id: true, name: true, shortName: true },
+      select: { id: true, name: true, shortName: true, city: true },
       orderBy: { name: 'asc' },
     }),
   ]);

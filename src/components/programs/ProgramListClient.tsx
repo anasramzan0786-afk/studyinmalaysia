@@ -64,13 +64,14 @@ interface ProgramWithUniversity {
     shortName: string;
     logo: string | null;
     location: string;
+    city: string | null;
   };
 }
 
 
 interface ProgramListClientProps {
   initialPrograms: ProgramWithUniversity[];
-  universities: { id: string; name: string; shortName: string }[];
+  universities: { id: string; name: string; shortName: string; city: string | null }[];
 }
 
 const DEGREE_KEYWORD_MAP: Record<string, string[]> = {
@@ -99,23 +100,21 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
   const queryParam = searchParams.get('search') || '';
   const degreeParam = searchParams.get('degree') || 'All';
   const uniParam = searchParams.get('university') || 'All';
-  const budgetParam = searchParams.get('budget') || 'all';
+  const cityParam = searchParams.get('city') || 'all';
   const tuitionCapParam = searchParams.get('tuitionCap') || 'all';
   const disciplineParam = searchParams.get('discipline') || 'all';
   const sortParam = searchParams.get('sort') || 'tuition-asc';
   const durationParam = searchParams.get('duration') || 'all';
-  const intakeParam = searchParams.get('intake') || 'all';
 
   // Local state
   const [search, setSearch] = useState(queryParam);
   const [degree, setDegree] = useState(degreeParam);
   const [selectedUni, setSelectedUni] = useState(uniParam);
-  const [maxBudget, setMaxBudget] = useState(budgetParam);
+  const [city, setCity] = useState(cityParam);
   const [tuitionCap, setTuitionCap] = useState(tuitionCapParam);
   const [discipline, setDiscipline] = useState(disciplineParam);
   const [sortBy, setSortBy] = useState(sortParam);
   const [duration, setDuration] = useState(durationParam);
-  const [intake, setIntake] = useState(intakeParam);
   const deferredSearch = useDeferredValue(search);
   const [currency, setCurrency] = useState<'MYR' | 'PKR' | 'USD'>('MYR');
   const [expandedProgramId, setExpandedProgramId] = useState<string | null>(null);
@@ -163,13 +162,12 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
     setSearch(queryParam);
     setDegree(degreeParam);
     setSelectedUni(uniParam);
-    setMaxBudget(budgetParam);
+    setCity(cityParam);
     setTuitionCap(tuitionCapParam);
     setDiscipline(disciplineParam);
     setSortBy(sortParam);
     setDuration(durationParam);
-    setIntake(intakeParam);
-  }, [queryParam, degreeParam, uniParam, budgetParam, tuitionCapParam, disciplineParam, sortParam, durationParam, intakeParam]);
+  }, [queryParam, degreeParam, uniParam, cityParam, tuitionCapParam, disciplineParam, sortParam, durationParam]);
 
   // Persist search in sessionStorage so user can effortlessly return to search results
   useEffect(() => {
@@ -208,12 +206,11 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
     setSearch('');
     setDegree('All');
     setSelectedUni('All');
-    setMaxBudget('all');
+    setCity('all');
     setTuitionCap('all');
     setDiscipline('all');
     setSortBy('tuition-asc');
     setDuration('all');
-    setIntake('all');
     try {
       sessionStorage.removeItem('meezab_last_search_url');
       sessionStorage.removeItem('meezab_last_search_summary');
@@ -258,11 +255,8 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
         if (p.university.id !== selectedUni && p.university.name !== selectedUni) return false;
       }
 
-      // Upfront budget
-      if (maxBudget !== 'all') {
-        const limit = Number(maxBudget);
-        if ((p.totalInitialMYR || 9500) > limit) return false;
-      }
+      // City
+      if (city !== 'all' && p.university.city !== city) return false;
 
       // Total course tuition budget cap
       if (tuitionCap !== 'all') {
@@ -288,11 +282,6 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
         if (!programDuration || (duration === '4+' ? programDuration < 4 : Math.abs(programDuration - durationLimit) > 0.25)) {
           return false;
         }
-      }
-
-      // Intake
-      if (intake !== 'all' && !p.intakeMonths.toLowerCase().includes(intake.toLowerCase())) {
-        return false;
       }
 
       return true;
@@ -327,7 +316,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
       }
       return 0;
     });
-  }, [initialPrograms, deferredSearch, degree, selectedUni, maxBudget, tuitionCap, discipline, sortBy, duration, intake]);
+  }, [initialPrograms, deferredSearch, degree, selectedUni, city, tuitionCap, discipline, sortBy, duration]);
 
   // Reset the visible batch whenever the filtered result set changes
   useEffect(() => {
@@ -349,6 +338,17 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
     "Ph.D & Doctorate",
     'Foundation / Diploma',
   ];
+
+  // City options derived from the universities list (distinct, A–Z, with counts)
+  const cityOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    universities.forEach((u) => {
+      if (u.city) counts.set(u.city, (counts.get(u.city) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [universities]);
 
   return (
     <div className="space-y-8">
@@ -435,7 +435,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
         </div>
 
         {/* Detailed Secondary Dropdown Filters Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-slate-100">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 pt-3 border-t border-slate-100">
           {/* 1. University Filter */}
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -458,7 +458,29 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
             </select>
           </div>
 
-          {/* 2. Discipline / Field */}
+          {/* 2. City Filter */}
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+              City
+            </label>
+            <select
+              value={city}
+              onChange={(e) => {
+                setCity(e.target.value);
+                updateURL({ city: e.target.value });
+              }}
+              className="w-full text-xs font-medium border border-slate-200 bg-slate-50 rounded-xl px-2.5 py-2 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
+            >
+              <option value="all">All Cities</option>
+              {cityOptions.map((c) => (
+                <option key={c.name} value={c.name}>
+                  {c.name} ({c.count})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* 3. Discipline / Field */}
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
               Field of Study
@@ -481,7 +503,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
             </select>
           </div>
 
-          {/* 3. Sort Dropdown (Rich options) */}
+          {/* 4. Sort Dropdown (Rich options) */}
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center justify-between">
               <span>Sort Results</span>
@@ -511,7 +533,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
             </select>
           </div>
 
-          {/* 4. Total Course Tuition Budget */}
+          {/* 5. Total Course Tuition Budget */}
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
               Total Tuition Budget
@@ -532,50 +554,6 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
             </select>
           </div>
 
-          {/* 5. Upfront eVAL Package Limit */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Upfront Visa Package
-            </label>
-            <select
-              value={maxBudget}
-              onChange={(e) => {
-                setMaxBudget(e.target.value);
-                updateURL({ budget: e.target.value });
-              }}
-              className="w-full text-xs font-medium border border-slate-200 bg-slate-50 rounded-xl px-2.5 py-2 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
-            >
-              <option value="all">Any Upfront Package</option>
-              <option value="10000">Under RM 10,000</option>
-              <option value="12000">Under RM 12,000</option>
-              <option value="15000">Under RM 15,000</option>
-            </select>
-          </div>
-
-          {/* 6. Intake Month */}
-          <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Intake Month
-            </label>
-            <select
-              value={intake}
-              onChange={(e) => {
-                setIntake(e.target.value);
-                updateURL({ intake: e.target.value });
-              }}
-              className="w-full text-xs font-medium border border-slate-200 bg-slate-50 rounded-xl px-2.5 py-2 focus:outline-hidden focus:ring-2 focus:ring-[#0B2553]"
-            >
-              <option value="all">Any Intake</option>
-              <option value="january">January</option>
-              <option value="february">February</option>
-              <option value="march">March</option>
-              <option value="may">May</option>
-              <option value="july">July</option>
-              <option value="september">September</option>
-              <option value="october">October</option>
-              <option value="november">November</option>
-            </select>
-          </div>
         </div>
 
         {/* Results summary & reset */}
@@ -583,7 +561,7 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
           <span aria-live="polite">
             Found <strong className="text-slate-900 font-extrabold">{filteredPrograms.length}</strong> matching programs
           </span>
-          {(search || degree !== 'All' || selectedUni !== 'All' || maxBudget !== 'all' || tuitionCap !== 'all' || discipline !== 'all' || duration !== 'all' || intake !== 'all' || sortBy !== 'tuition-asc') && (
+          {(search || degree !== 'All' || selectedUni !== 'All' || city !== 'all' || tuitionCap !== 'all' || discipline !== 'all' || duration !== 'all' || sortBy !== 'tuition-asc') && (
             <button
               onClick={handleReset}
               className="inline-flex items-center gap-1 text-[#BA2E34] hover:text-red-800 font-bold transition-colors cursor-pointer"
