@@ -13,7 +13,8 @@ import {
   X, 
   Check, 
   AlertCircle,
-  Plus
+  Plus,
+  Pencil
 } from 'lucide-react';
 
 interface UserRecord {
@@ -21,6 +22,8 @@ interface UserRecord {
   name: string;
   email: string;
   role: 'COUNSELOR' | 'ADMIN';
+  branch?: string | null;
+  designation?: string | null;
   active: boolean;
   createdAt: string;
 }
@@ -36,6 +39,9 @@ export default function AdminUsersPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'COUNSELOR' | 'ADMIN'>('COUNSELOR');
+  const [branch, setBranch] = useState('');
+  const [designation, setDesignation] = useState('');
+  const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchUsers = async () => {
@@ -63,11 +69,17 @@ export default function AdminUsersPage() {
     setError('');
 
     try {
-      const res = await fetch('/api/admin/users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, role }),
-      });
+      const res = editingUser
+        ? await fetch('/api/admin/users', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: editingUser.id, name, role, branch, designation, ...(password ? { password } : {}) }),
+          })
+        : await fetch('/api/admin/users', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, email, password, role, branch, designation }),
+          });
 
       const data = await res.json();
 
@@ -80,6 +92,9 @@ export default function AdminUsersPage() {
       setEmail('');
       setPassword('');
       setRole('COUNSELOR');
+      setBranch('');
+      setDesignation('');
+      setEditingUser(null);
       setIsModalOpen(false);
       fetchUsers();
     } catch (err: any) {
@@ -133,7 +148,7 @@ export default function AdminUsersPage() {
         </div>
 
         <button
-          onClick={() => setIsModalOpen(true)}
+          onClick={() => { setEditingUser(null); setName(''); setEmail(''); setPassword(''); setRole('COUNSELOR'); setBranch(''); setDesignation(''); setIsModalOpen(true); }}
           className="inline-flex items-center gap-2 bg-[#0a2540] hover:bg-[#16385d] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all active:scale-95 shrink-0"
         >
           <UserPlus className="w-4 h-4 text-amber-400" />
@@ -154,6 +169,8 @@ export default function AdminUsersPage() {
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-xs uppercase font-bold tracking-wider">
                   <th className="p-4">Staff Member</th>
                   <th className="p-4">Email ID</th>
+                  <th className="p-4">Branch</th>
+                  <th className="p-4">Designation</th>
                   <th className="p-4">Role</th>
                   <th className="p-4">Status</th>
                   <th className="p-4 text-right">Actions</th>
@@ -169,6 +186,8 @@ export default function AdminUsersPage() {
                       <span>{u.name}</span>
                     </td>
                     <td className="p-4 text-slate-600 font-mono">{u.email}</td>
+                    <td className="p-4 text-slate-700 font-semibold">{u.branch || '—'}</td>
+                    <td className="p-4 text-slate-700 font-semibold">{u.designation || '—'}</td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-md font-bold text-[10px] uppercase ${
                         u.role === 'ADMIN' ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-blue-100 text-blue-800'
@@ -200,6 +219,13 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="p-4 text-right">
                       <button
+                        onClick={() => { setEditingUser(u); setName(u.name); setEmail(u.email); setPassword(''); setRole(u.role); setBranch(u.branch || ''); setDesignation(u.designation || ''); setError(''); setIsModalOpen(true); }}
+                        className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
+                        title="Edit branch / designation"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
+                      <button
                         onClick={() => handleDeleteUser(u.id, u.name)}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
                         title="Remove user from Supabase"
@@ -222,7 +248,7 @@ export default function AdminUsersPage() {
             <div className="bg-[#0a2540] px-6 py-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <UserPlus className="w-4 h-4 text-amber-400" />
-                <span>Add Counselor / Staff Member</span>
+                <span>{editingUser ? 'Edit Counselor / Staff Member' : 'Add Counselor / Staff Member'}</span>
               </div>
               <button
                 onClick={() => setIsModalOpen(false)}
@@ -261,6 +287,7 @@ export default function AdminUsersPage() {
                 <input
                   type="email"
                   required
+                  disabled={!!editingUser}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="e.g. usman@meezab.com"
@@ -270,11 +297,11 @@ export default function AdminUsersPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Password *
+                  Password {editingUser ? '(leave blank to keep current)' : '*'}
                 </label>
                 <input
                   type="password"
-                  required
+                  required={!editingUser}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Set secure password"
@@ -296,6 +323,46 @@ export default function AdminUsersPage() {
                 </select>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Branch
+                  </label>
+                  <input
+                    type="text"
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    placeholder="e.g. Lahore"
+                    list="branch-suggestions"
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  />
+                  <datalist id="branch-suggestions">
+                    <option value="Lahore" />
+                    <option value="Faisalabad" />
+                    <option value="Head Office" />
+                  </datalist>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Designation
+                  </label>
+                  <input
+                    type="text"
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    placeholder="e.g. Branch Manager"
+                    list="designation-suggestions"
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  />
+                  <datalist id="designation-suggestions">
+                    <option value="Branch Manager" />
+                    <option value="Student Counselor" />
+                    <option value="Sales &amp; Marketing Team Lead" />
+                    <option value="Administrator" />
+                  </datalist>
+                </div>
+              </div>
+
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
@@ -309,7 +376,7 @@ export default function AdminUsersPage() {
                   disabled={isSubmitting}
                   className="px-5 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-sm disabled:opacity-70"
                 >
-                  {isSubmitting ? 'Saving to Supabase...' : 'Save User to Supabase'}
+                  {isSubmitting ? 'Saving...' : editingUser ? 'Save Changes' : 'Save User to Supabase'}
                 </button>
               </div>
             </form>

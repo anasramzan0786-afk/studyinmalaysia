@@ -18,6 +18,8 @@ export async function GET() {
         email: true,
         name: true,
         role: true,
+        branch: true,
+        designation: true,
         active: true,
         createdAt: true,
       },
@@ -47,6 +49,8 @@ export async function POST(request: Request) {
     }
 
     const { name, email, password, role } = validatedUser;
+    const branch = typeof body.branch === 'string' && body.branch.trim() ? body.branch.trim() : null;
+    const designation = typeof body.designation === 'string' && body.designation.trim() ? body.designation.trim() : null;
     const normalizedEmail = email.trim().toLowerCase();
 
     // Check if user already exists
@@ -69,6 +73,8 @@ export async function POST(request: Request) {
         email: normalizedEmail,
         password: hashedPassword,
         role: role === 'ADMIN' ? 'ADMIN' : 'COUNSELOR',
+        branch,
+        designation,
         active: true,
       },
       select: {
@@ -76,6 +82,8 @@ export async function POST(request: Request) {
         email: true,
         name: true,
         role: true,
+        branch: true,
+        designation: true,
         active: true,
         createdAt: true,
       },
@@ -145,7 +153,7 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
-    const { id, active, password, role } = await request.json();
+    const { id, active, password, role, name, branch, designation } = await request.json();
 
     if (!id) {
       return NextResponse.json({ error: 'User ID is required' }, { status: 400 });
@@ -153,6 +161,9 @@ export async function PATCH(request: Request) {
 
     const updateData: any = {};
     if (typeof active === 'boolean') updateData.active = active;
+    if (typeof name === 'string' && name.trim()) updateData.name = name.trim();
+    if (branch !== undefined) updateData.branch = typeof branch === 'string' && branch.trim() ? branch.trim() : null;
+    if (designation !== undefined) updateData.designation = typeof designation === 'string' && designation.trim() ? designation.trim() : null;
 
     const normalizedRole = normalizeRole(role);
     if (role !== undefined && normalizedRole === null) {
@@ -178,6 +189,8 @@ export async function PATCH(request: Request) {
         email: true,
         name: true,
         role: true,
+        branch: true,
+        designation: true,
         active: true,
       },
     });

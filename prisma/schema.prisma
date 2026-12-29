@@ -17,6 +17,8 @@ model User {
   name      String
   password  String        // bcrypt hashed
   role      String        @default("COUNSELOR") // 'COUNSELOR' | 'ADMIN'
+  branch    String?
+  designation String?
   active    Boolean       @default(true)
   cases     StudentCase[]
   createdAt DateTime      @default(now())
