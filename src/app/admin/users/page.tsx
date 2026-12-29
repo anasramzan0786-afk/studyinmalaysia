@@ -14,7 +14,9 @@ import {
   Check, 
   AlertCircle,
   Plus,
-  Pencil
+  Pencil,
+  Eye,
+  EyeOff
 } from 'lucide-react';
 
 interface UserRecord {
@@ -42,6 +44,7 @@ export default function AdminUsersPage() {
   const [branch, setBranch] = useState('');
   const [designation, setDesignation] = useState('');
   const [editingUser, setEditingUser] = useState<UserRecord | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchUsers = async () => {
@@ -148,7 +151,7 @@ export default function AdminUsersPage() {
         </div>
 
         <button
-          onClick={() => { setEditingUser(null); setName(''); setEmail(''); setPassword(''); setRole('COUNSELOR'); setBranch(''); setDesignation(''); setIsModalOpen(true); }}
+          onClick={() => { setEditingUser(null); setName(''); setEmail(''); setPassword(''); setRole('COUNSELOR'); setBranch(''); setDesignation(''); setShowPassword(false); setIsModalOpen(true); }}
           className="inline-flex items-center gap-2 bg-[#0a2540] hover:bg-[#16385d] text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl shadow-sm transition-all active:scale-95 shrink-0"
         >
           <UserPlus className="w-4 h-4 text-amber-400" />
@@ -219,7 +222,7 @@ export default function AdminUsersPage() {
                     </td>
                     <td className="p-4 text-right">
                       <button
-                        onClick={() => { setEditingUser(u); setName(u.name); setEmail(u.email); setPassword(''); setRole(u.role); setBranch(u.branch || ''); setDesignation(u.designation || ''); setError(''); setIsModalOpen(true); }}
+                        onClick={() => { setEditingUser(u); setName(u.name); setEmail(u.email); setPassword(''); setRole(u.role); setBranch(u.branch || ''); setDesignation(u.designation || ''); setError(''); setShowPassword(false); setIsModalOpen(true); }}
                         className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
                         title="Edit branch / designation"
                       >
@@ -299,14 +302,25 @@ export default function AdminUsersPage() {
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   Password {editingUser ? '(leave blank to keep current)' : '*'}
                 </label>
-                <input
-                  type="password"
-                  required={!editingUser}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Set secure password"
-                  className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
-                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required={!editingUser}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Set secure password"
+                    className="w-full text-sm border border-slate-300 rounded-xl px-3 py-2.5 pr-11 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div>
