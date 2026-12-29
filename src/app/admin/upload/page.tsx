@@ -973,7 +973,8 @@ export default function BulkUploadPage() {
                 <option value="All">All Degree Levels</option>
                 <option value="Bachelor's Degree">Bachelor's Degree</option>
                 <option value="Master's (Postgraduate)">Master's (Postgraduate)</option>
-                <option value="Foundation / Diploma">Foundation / Diploma</option>
+                <option value="Foundation">Foundation</option>
+                              <option value="Diploma">Diploma</option>
                 <option value="Ph.D & Doctorate">Ph.D & Doctorate</option>
               </select>
             </div>
@@ -1499,7 +1500,8 @@ export default function BulkUploadPage() {
                               <option value="Bachelor's Degree">Bachelor&apos;s Degree</option>
                               <option value="Master's (Postgraduate)">Master&apos;s (Postgraduate)</option>
                               <option value="Ph.D & Doctorate">Ph.D &amp; Doctorate</option>
-                              <option value="Foundation / Diploma">Foundation / Diploma</option>
+                              <option value="Foundation">Foundation</option>
+                              <option value="Diploma">Diploma</option>
                             </select>
                           </td>
 

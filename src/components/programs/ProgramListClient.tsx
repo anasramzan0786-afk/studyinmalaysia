@@ -78,18 +78,46 @@ const DEGREE_KEYWORD_MAP: Record<string, string[]> = {
   "Bachelor's Degree": ['bachelor'],
   "Master's (Postgraduate)": ['master', 'postgraduate diploma', 'postgraduate certificate'],
   "Ph.D & Doctorate": ['phd', 'ph.d', 'doctorate'],
-  'Foundation / Diploma': [
-    'foundation',
-    'diploma',
-    'certificate',
-    'pre-university',
-    'a level',
-    'english language',
-    'professional preparatory',
-    'advanced diploma',
-    'post basic',
-  ],
 };
+
+// Foundation and Diploma are separate levels. Some older records carry the
+// combined "Foundation / Diploma" level, so the title decides for those.
+// Certificates and other sub-degree programmes sit with Diploma;
+// pre-university and English preparatory programmes sit with Foundation.
+function isFoundationProgram(level: string, title: string): boolean {
+  if (level.includes('postgraduate')) return false;
+  return (
+    level === 'foundation' ||
+    level.includes('pre-university') ||
+    level.includes('a level') ||
+    level.includes('english language') ||
+    title.startsWith('foundation') ||
+    title.includes('foundation year') ||
+    title.includes('matriculation') ||
+    title.includes('a-level') ||
+    title.includes('advanced level') ||
+    title.includes('american degree transfer') ||
+    title.includes('english proficiency') ||
+    title.includes('intensive english') ||
+    title.includes('pre-sessional')
+  );
+}
+
+function isDiplomaProgram(level: string, title: string): boolean {
+  if (level.includes('postgraduate')) return false;
+  if (isFoundationProgram(level, title)) return false;
+  return (
+    level.includes('diploma') ||
+    level.includes('certificate') ||
+    level.includes('post basic') ||
+    level.includes('professional') ||
+    title.startsWith('diploma') ||
+    title.startsWith('advanced diploma') ||
+    title.startsWith('certificate') ||
+    title.startsWith('post basic') ||
+    title.startsWith('post-basic')
+  );
+}
 
 export function ProgramListClient({ initialPrograms, universities }: ProgramListClientProps) {
   const router = useRouter();
@@ -240,13 +268,23 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
 
       // Degree filter
       if (degree !== 'All') {
-        const keywords = DEGREE_KEYWORD_MAP[degree];
-        if (keywords) {
-          const level = p.degreeLevel.toLowerCase();
-          const matched = keywords.some((kw) => level.includes(kw));
-          if (!matched) return false;
+        const level = p.degreeLevel.toLowerCase();
+        const title = p.title.toLowerCase();
+        if (degree === 'Foundation') {
+          if (!isFoundationProgram(level, title)) return false;
+        } else if (degree === 'Diploma') {
+          if (!isDiplomaProgram(level, title)) return false;
+        } else if (degree === 'Foundation / Diploma') {
+          // Old shared links: keep showing both, as before.
+          if (!isFoundationProgram(level, title) && !isDiplomaProgram(level, title)) return false;
         } else {
-          if (p.degreeLevel !== degree) return false;
+          const keywords = DEGREE_KEYWORD_MAP[degree];
+          if (keywords) {
+            const matched = keywords.some((kw) => level.includes(kw));
+            if (!matched) return false;
+          } else if (p.degreeLevel !== degree) {
+            return false;
+          }
         }
       }
 
@@ -336,7 +374,8 @@ export function ProgramListClient({ initialPrograms, universities }: ProgramList
     "Bachelor's Degree",
     "Master's (Postgraduate)",
     "Ph.D & Doctorate",
-    'Foundation / Diploma',
+    'Foundation',
+    'Diploma',
   ];
 
   // City options derived from the universities list (distinct, A–Z, with counts)

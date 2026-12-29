@@ -118,11 +118,12 @@ export function getTotalFirstYearBudget(program: ProgramFeeFields): number {
 }
 
 /**
- * Normalizes any degree level input (or program title) into the 4 canonical degree levels:
+ * Normalizes any degree level input (or program title) into the canonical degree levels:
  * - "Bachelor's Degree"
  * - "Master's (Postgraduate)"
  * - "Ph.D & Doctorate"
- * - "Foundation / Diploma"
+ * - "Foundation"
+ * - "Diploma"
  */
 export function normalizeDegreeLevel(rawLevel?: string, title?: string): string {
   const clean = (rawLevel || '').trim().toLowerCase();
@@ -160,20 +161,31 @@ export function normalizeDegreeLevel(rawLevel?: string, title?: string): string 
     return "Master's (Postgraduate)";
   }
 
-  // 3. Foundation / Diploma checks
+  // 3. Foundation checks (separate from Diploma)
   if (
-    clean.includes('diploma') ||
-    clean.includes('foundation') ||
-    clean.includes('certificate') ||
+    clean === 'foundation' ||
     clean.includes('pre-u') ||
-    cleanTitle.startsWith('diploma') ||
+    clean.includes('a level') ||
+    clean.includes('english language') ||
     cleanTitle.startsWith('foundation') ||
-    cleanTitle.startsWith('certificate')
+    cleanTitle.includes('foundation year') ||
+    cleanTitle.includes('matriculation') ||
+    cleanTitle.includes('a-level')
   ) {
-    return 'Foundation / Diploma';
+    return 'Foundation';
   }
 
-  // 4. Bachelor's checks
+  // 4. Diploma checks (certificates sit with Diploma)
+  if (
+    clean.includes('diploma') ||
+    clean.includes('certificate') ||
+    cleanTitle.startsWith('diploma') ||
+    cleanTitle.startsWith('certificate')
+  ) {
+    return 'Diploma';
+  }
+
+  // 5. Bachelor's checks
   if (
     clean.includes('bachelor') ||
     clean.includes('undergrad') ||
@@ -191,8 +203,11 @@ export function normalizeDegreeLevel(rawLevel?: string, title?: string): string 
   }
 
   // Default fallback based on title if level was ambiguous
-  if (cleanTitle.includes('diploma') || cleanTitle.includes('foundation')) {
-    return 'Foundation / Diploma';
+  if (cleanTitle.includes('foundation')) {
+    return 'Foundation';
+  }
+  if (cleanTitle.includes('diploma')) {
+    return 'Diploma';
   }
   if (cleanTitle.includes('master') || cleanTitle.includes('mba')) {
     return "Master's (Postgraduate)";

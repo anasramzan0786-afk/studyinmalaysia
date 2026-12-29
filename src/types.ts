@@ -1,6 +1,6 @@
 export type TabType = 'program-search' | 'university-fees' | 'emgs-visa' | 'admin-entry';
 
-export type DegreeLevel = 'Foundation / Diploma' | "Bachelor's Degree" | "Master's (Postgraduate)" | "Ph.D & Doctorate";
+export type DegreeLevel = 'Foundation' | 'Diploma' | "Bachelor's Degree" | "Master's (Postgraduate)" | "Ph.D & Doctorate";
 
 export type UniversityType = 'Public Research' | 'Private Premier' | 'International Branch';
 
