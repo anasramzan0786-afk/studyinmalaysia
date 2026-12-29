@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getJwtSecret } from '@/lib/runtime-config';
+import { db } from '@/lib/db';
 
 const JWT_SECRET = getJwtSecret();
 const COOKIE_NAME = 'meezab_session';
@@ -43,10 +44,41 @@ async function verifyToken(token: string) {
       return null;
     }
 
+    // Tokens issued before user IDs were embedded are no longer accepted:
+    // without an ID there is no way to check the account still exists.
+    if (!decodedPayload.id || !decodedPayload.email) return null;
+
     return decodedPayload;
   } catch (err) {
     return null;
   }
+}
+
+// Short-lived cache so the account check does not hit the database on every
+// request. A deleted or deactivated account is blocked within this window.
+const accountCheckCache = new Map<string, { ok: boolean; role: string; at: number }>();
+const ACCOUNT_CHECK_TTL_MS = 30_000;
+
+async function accountStillActive(user: { id: string; email: string }) {
+  const cached = accountCheckCache.get(user.id);
+  if (cached && Date.now() - cached.at < ACCOUNT_CHECK_TTL_MS) return cached;
+
+  let result = { ok: false, role: '', at: Date.now() };
+  try {
+    const record = await db.user.findUnique({
+      where: { id: user.id },
+      select: { email: true, role: true, active: true },
+    });
+    if (record && record.active && record.email.toLowerCase() === user.email.toLowerCase()) {
+      result = { ok: true, role: record.role, at: Date.now() };
+    }
+  } catch {
+    // Fail closed: if the account cannot be verified, do not let the
+    // session through on signature alone.
+    result = { ok: false, role: '', at: Date.now() };
+  }
+  accountCheckCache.set(user.id, result);
+  return result;
 }
 
 export async function middleware(request: NextRequest) {
@@ -78,7 +110,25 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // 4. Only allow ADMIN or COUNSELOR roles
+  // 4. The account must still exist and be active. Deleting or
+  // deactivating a team account ends its existing sessions, including
+  // sessions on phones where the app is already installed/logged in.
+  const account = await accountStillActive(user);
+  if (!account.ok) {
+    if (pathname.startsWith('/api/')) {
+      const res = NextResponse.json({ error: 'Session no longer valid' }, { status: 401 });
+      res.cookies.delete(COOKIE_NAME);
+      return res;
+    }
+    const loginUrl = new URL('/login', request.url);
+    loginUrl.searchParams.set('callbackUrl', pathname);
+    const res = NextResponse.redirect(loginUrl);
+    res.cookies.delete(COOKIE_NAME);
+    return res;
+  }
+  user.role = account.role;
+
+  // 5. Only allow ADMIN or COUNSELOR roles
   if (user.role !== 'ADMIN' && user.role !== 'COUNSELOR') {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Access denied' }, { status: 403 });
@@ -88,7 +138,7 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(homeUrl);
   }
 
-  // 5. Authenticated and authorized – allow request to proceed
+  // 6. Authenticated and authorized – allow request to proceed
   return NextResponse.next();
 }
 

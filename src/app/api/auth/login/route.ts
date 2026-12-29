@@ -53,6 +53,8 @@ export async function POST(request: Request) {
 
     // Create session token
     const token = await createSessionToken({
+      id: user.id,
+      email: user.email,
       username: user.name || user.email,
       role: user.role as 'COUNSELOR' | 'ADMIN',
     });

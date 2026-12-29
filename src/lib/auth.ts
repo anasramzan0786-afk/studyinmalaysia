@@ -2,6 +2,8 @@ import { cookies } from 'next/headers';
 import { getAuthCredentialValue, getJwtSecret } from '@/lib/runtime-config';
 
 export interface AuthUser {
+  id: string;
+  email: string;
   username: string;
   role: 'COUNSELOR' | 'ADMIN';
 }
@@ -73,7 +75,13 @@ export async function verifySessionToken(token: string): Promise<AuthUser | null
       return null; // Expired
     }
 
+    // Tokens issued before user IDs were embedded are no longer accepted:
+    // without an ID there is no way to check the account still exists.
+    if (!decodedPayload.id || !decodedPayload.email) return null;
+
     return {
+      id: decodedPayload.id,
+      email: decodedPayload.email,
       username: decodedPayload.username,
       role: decodedPayload.role,
     };
@@ -86,7 +94,26 @@ export async function getAuthSession(): Promise<AuthUser | null> {
   const cookieStore = await cookies();
   const sessionToken = cookieStore.get(COOKIE_NAME)?.value;
   if (!sessionToken) return null;
-  return await verifySessionToken(sessionToken);
+  const tokenUser = await verifySessionToken(sessionToken);
+  if (!tokenUser) return null;
+
+  // A valid signature is not enough: the account must still exist and be
+  // active, so deleting or deactivating a team account ends its sessions.
+  const { db } = await import('@/lib/db');
+  const user = await db.user.findUnique({
+    where: { id: tokenUser.id },
+    select: { id: true, email: true, name: true, role: true, active: true },
+  });
+  if (!user || !user.active || user.email.toLowerCase() !== tokenUser.email.toLowerCase()) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    email: user.email,
+    username: user.name || user.email,
+    role: user.role as 'COUNSELOR' | 'ADMIN',
+  };
 }
 
 export const AUTH_CREDENTIALS = {
