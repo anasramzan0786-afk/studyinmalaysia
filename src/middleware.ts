@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { getJwtSecret } from '@/lib/runtime-config';
-import { db } from '@/lib/db';
 
 const JWT_SECRET = getJwtSecret();
 const COOKIE_NAME = 'meezab_session';
@@ -59,18 +58,21 @@ async function verifyToken(token: string) {
 const accountCheckCache = new Map<string, { ok: boolean; role: string; at: number }>();
 const ACCOUNT_CHECK_TTL_MS = 30_000;
 
-async function accountStillActive(user: { id: string; email: string }) {
+async function accountStillActive(request: NextRequest, user: { id: string; email: string }) {
   const cached = accountCheckCache.get(user.id);
   if (cached && Date.now() - cached.at < ACCOUNT_CHECK_TTL_MS) return cached;
 
   let result = { ok: false, role: '', at: Date.now() };
   try {
-    const record = await db.user.findUnique({
-      where: { id: user.id },
-      select: { email: true, role: true, active: true },
+    // Prisma cannot run in middleware, so ask the session-check route,
+    // which verifies the account against the database.
+    const res = await fetch(new URL('/api/auth/session-check', request.url), {
+      headers: { cookie: `${COOKIE_NAME}=${request.cookies.get(COOKIE_NAME)?.value ?? ''}` },
+      cache: 'no-store',
     });
-    if (record && record.active && record.email.toLowerCase() === user.email.toLowerCase()) {
-      result = { ok: true, role: record.role, at: Date.now() };
+    if (res.ok) {
+      const data = await res.json();
+      if (data.ok) result = { ok: true, role: data.role, at: Date.now() };
     }
   } catch {
     // Fail closed: if the account cannot be verified, do not let the
@@ -113,7 +115,7 @@ export async function middleware(request: NextRequest) {
   // 4. The account must still exist and be active. Deleting or
   // deactivating a team account ends its existing sessions, including
   // sessions on phones where the app is already installed/logged in.
-  const account = await accountStillActive(user);
+  const account = await accountStillActive(request, user);
   if (!account.ok) {
     if (pathname.startsWith('/api/')) {
       const res = NextResponse.json({ error: 'Session no longer valid' }, { status: 401 });
